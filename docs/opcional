@@ -1,0 +1,9 @@
+Extras (opcionales): pipeline de CI, reportes, contratos con esquemas, estrategia para escalar la suite.
+
+- **Pipeline de CI:** [ci.yml](../.github/workflows/ci.yml) ejecuta instalación limpia, typecheck y Cypress en cada push y pull request y ademas tiene una estrategia de control con gemini para detectar fallos de ejecución gin gitActions y que evalúe de que tipo de error se trata y proponga fixes y mejoras.
+- **Reportes:** [index.html](../reports/cypress/index.html) contiene el reporte HTML; se genera nuevamente con `npm run cy:report`.
+- **Contrato con esquemas:** [openapi.yaml](./openapi.yaml) documenta el contrato OpenAPI. [api-contract.cy.ts](../cypress/e2e/api-contract.cy.ts) comprueba respuestas seleccionadas en `TC-CONTRACT-001`, `TC-CONTRACT-002` y `TC-CONTRACT-003`.
+- **Estrategia para escalar la suite:** - Priorizar nuevos casos por riesgo y mantener separados los tests de API, UI y contrato.
+- Reutilizar helpers y Page Objects para evitar lógica duplicada.
+- Ejecutar los tests críticos en cada push; medir duración y fallos intermitentes antes de sumar paralelismo.
+- Revisar y actualizar el plan de pruebas y los esquemas de contrato junto con cada cambio funcional.

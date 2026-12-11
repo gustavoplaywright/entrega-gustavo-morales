@@ -23,7 +23,7 @@ Dedicaría mas tiempo a encontrar o forzar bugs.
 Dedicaría mas tiempo a la estructura de los datos, aplicaría mas patrones de diseño para mejorar la estetica y la lectura de los scripts.
 Propondría casos de uso para la concurrencia.
 Subiría imagenes reales para pruebas mas eficientes.
-
+Me concentraría mas en las pruebas de detección de derrames para ver bien en detalle como es que evalúa y como puedo hacer en una prueba real que coincidan los pixeles para las coordenadas x e y.
 En ese orden porque sirve para ampliar la busqueda de defectos y despues para mejorar la base de pruebas que sirva para sumar escenarios mas complejos y realistas.
 
 
@@ -32,11 +32,12 @@ En ese orden porque sirve para ampliar la busqueda de defectos y despues para me
 - **Herramientas usadas:**
 Utilicé Claude, Copilot y Gemini
 - **Para qué las usé:**
-Usé copilot para escribir los test automatizados y ejecutar las pruebas y capturas de evidencia. 
-También usé Copilot para migrar las pruebas existentes a Cypress.
+Usé copilot para escribir los test automatizados y ejecutar las pruebas y capturas de evidencia también para generar el api contract y algunos test de validacion.
+También usé Copilot para migrar codigo de playwright a Cypress.
 Usé copilot para correr la ejecución de los test y ver que pasen bien
 Usé claude para analizar el requerimiento, desmenuzarlo y crear un prompt para pasarle a copilot y que tenga datos ya digeridos para la toma de decisiones.
 Usé Gemini para despejar algunas dudas sobre ambigüedades y también para ejecutar pruebas y buscar defectos de las ejecuciones en gitActions.
+para verificarlo se puede ingresar codigo falso 'cy.wrap('ESTADO_ACTUAL').should('eq', 'ESTADO_ESPERADO_ERRONEO');' para forzar el error o bien revisar la ejecución #6 del workflow en gitActions: 'forzar error para ver si gemini evalua'.
 También utilicé la IA para aplicar las plantillas y formatear mis hallazgos, supuestos y plan para que sea acorde a lo solicitado.
 - **Qué corregí, descarté o validé a mano:**
 A mano corregí la estructura de los test, fui dividiendo entre riesgosos, duplicados y los demas de API. 
@@ -47,6 +48,13 @@ Verificar el contrato de ingesta: formato de la key, UUID, extensiones aceptadas
 Incorporar tests integrado partiendo de la ingesta de api hasta la validación de la imagen en el frontend.
 Validé la estructura de la arquitectura creada.
 Validé a mano envíos a traves de postman y validar que existan tests que apliquen a cada prueba del requerimiento.
+Validación de endpoints
+Validación de envío de datos a traves de la UI
+Validación de los campos
+Validación del ciclo de vida completo de las imagenes
+Validación de la imagen que detecta derrames
+Validación manual también de cambios de estados y su estados terminales
+
 
 
 ## 4. Pregunta abierta

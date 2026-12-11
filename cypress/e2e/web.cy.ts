@@ -169,7 +169,7 @@ describe('Dashboard web — imágenes y filtros', () => {
           filter.label === 'TODOS'
             ? records
             : records.filter((record) => record.status === filter.label);
-            cy.wrap('ESTADO_ACTUAL').should('eq', 'ESTADO_ESPERADO_ERRONEO');
+            
 
         dashboardPage.visit();
         dashboardPage.filterByStatus(filter.value);
