@@ -43,9 +43,20 @@ jobs:
         run: npm run typecheck
 
       - name: Run Cypress suite
-        uses: cypress-io/github-action@v6
-        with:
-          install: false
-          start: npm start
-          wait-on: http://localhost:4000/health
-          command: npm run cy:run
+        run: |
+          npm start > "$RUNNER_TEMP/mock-server.log" 2>&1 &
+          server_pid=$!
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:4000/health >/dev/null; then
+              npm run cy:run
+              exit $?
+            fi
+            if ! kill -0 "$server_pid" 2>/dev/null; then
+              cat "$RUNNER_TEMP/mock-server.log"
+              exit 1
+            fi
+            sleep 1
+          done
+          cat "$RUNNER_TEMP/mock-server.log"
+          echo "::error::Simulator did not become ready"
+          exit 1
