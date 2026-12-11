@@ -164,4 +164,6 @@ Si necesitáramos aclarar algo de tu entrega, podríamos contactarte.
 
 ## Integración continua
 
-GitHub Actions ejecuta el typecheck y `npm run cy:run` en cada push y pull request. El workflow instala dependencias con `npm ci`, inicia el simulador y espera a que responda `/health`; también comprueba que estén los documentos obligatorios y los specs de Cypress.
+GitHub Actions ejecuta el typecheck y Cypress en cada push y pull request. El workflow instala dependencias con `npm ci`, inicia el simulador y espera a que responda `/health`; también comprueba que estén los documentos obligatorios y los specs de Cypress.
+
+Si Cypress falla, el workflow guarda el log y solicita un análisis a Gemini. Para habilitarlo, configura el secreto `GEMINI_API_KEY` en **Settings → Secrets and variables → Actions** del repositorio. El analizador envía a Gemini el tramo final del log y hasta dos capturas de Cypress, si existen.

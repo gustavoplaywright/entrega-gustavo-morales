@@ -1,6 +1,7 @@
 # Decisiones, uso de IA y visión de calidad
 
 ## 1. Decisiones principales
+
 ### Probar el simulador real y mantener determinista la IA
 
 - **Decisión:** tratar la ingesta, asociación, buffer, historial y consultas propias como caja negra y probar sus endpoints reales. Usar los nombres de archivo previstos por el simulador (`spill`, `error`, `silent`) para obtener respuestas de IA repetibles.

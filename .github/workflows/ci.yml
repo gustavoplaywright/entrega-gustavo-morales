@@ -42,21 +42,34 @@ jobs:
       - name: Typecheck
         run: npm run typecheck
 
-      - name: Run Cypress suite
+      - name: Run Cypress tests
+        id: cypress
+        continue-on-error: true
         run: |
+          set -o pipefail
           npm start > "$RUNNER_TEMP/mock-server.log" 2>&1 &
           server_pid=$!
           for attempt in $(seq 1 30); do
             if curl --fail --silent http://127.0.0.1:4000/health >/dev/null; then
-              npm run cy:run
+              npx cypress run 2>&1 | tee cypress-output.log
               exit $?
             fi
             if ! kill -0 "$server_pid" 2>/dev/null; then
-              cat "$RUNNER_TEMP/mock-server.log"
+              cat "$RUNNER_TEMP/mock-server.log" | tee cypress-output.log
               exit 1
             fi
             sleep 1
           done
-          cat "$RUNNER_TEMP/mock-server.log"
+          cat "$RUNNER_TEMP/mock-server.log" | tee cypress-output.log
           echo "::error::Simulator did not become ready"
           exit 1
+
+      - name: Analyze failure with Gemini
+        if: steps.cypress.outcome == 'failure'
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: npx tsx scripts/analyze-cypress-failure.ts cypress-output.log
+
+      - name: Fail job if Cypress failed
+        if: always() && steps.cypress.outcome == 'failure'
+        run: exit 1

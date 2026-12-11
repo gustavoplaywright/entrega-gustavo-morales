@@ -6,6 +6,7 @@ import {
   submitImage,
   waitForImageStatus,
 } from '../support/test-support';
+import { dashboardPage } from '../page/dashboard.page';
 
 describe('Dashboard web — imágenes y filtros', () => {
   beforeEach(() =>
@@ -39,22 +40,24 @@ describe('Dashboard web — imágenes y filtros', () => {
       await waitForImageStatus(failed.id, 'ERROR');
       return { spill, clean, failed };
     }).then(({ spill, clean, failed }) => {
-      const row = (id: string) => cy.get(`[data-image-id="${id}"]`);
+      dashboardPage.visit();
+      dashboardPage.imagesHeading().should('be.visible');
+      dashboardPage.imageRow(spill.id).should('be.visible');
+      dashboardPage.imageRow(clean.id).should('be.visible');
+      dashboardPage
+        .imageDetectionsCount(spill.id)
+        .should('have.text', '1');
+      dashboardPage
+        .imageDetectionsCount(clean.id)
+        .should('have.text', '0');
 
-      cy.visit('/');
-      cy.contains('h2', 'Imágenes').should('be.visible');
-      row(spill.id).should('be.visible');
-      row(clean.id).should('be.visible');
-      row(spill.id).find('[data-cy="cell-detections"]').should('have.text', '1');
-      row(clean.id).find('[data-cy="cell-detections"]').should('have.text', '0');
-
-      cy.get('[data-cy="filter-status"]').select('ERROR');
-      row(failed.id).should('be.visible');
-      row(spill.id).should('not.exist');
-      cy.get('[data-cy="filter-status"]').select('PROCESSED');
-      row(spill.id).should('be.visible');
-      row(clean.id).should('be.visible');
-      row(failed.id).should('not.exist');
+      dashboardPage.filterByStatus('ERROR');
+      dashboardPage.imageRow(failed.id).should('be.visible');
+      dashboardPage.imageRow(spill.id).should('not.exist');
+      dashboardPage.filterByStatus('PROCESSED');
+      dashboardPage.imageRow(spill.id).should('be.visible');
+      dashboardPage.imageRow(clean.id).should('be.visible');
+      dashboardPage.imageRow(failed.id).should('not.exist');
     });
   });
 
@@ -70,17 +73,14 @@ describe('Dashboard web — imágenes y filtros', () => {
       expect(image.detectionsCount).to.equal(1);
       return { id };
     }).then(({ id }) => {
-      cy.visit('/');
-      const imageRow = cy.get(`tr[data-image-id="${id}"]`);
-      imageRow.should('be.visible');
-      imageRow
-        .find('[data-cy="cell-detections"]')
-        .should('have.text', '1');
-      imageRow.click();
+      dashboardPage.visit();
+      dashboardPage.imageRow(id).should('be.visible');
+      dashboardPage.imageDetectionsCount(id).should('have.text', '1');
+      dashboardPage.openImageDetails(id);
 
-      cy.get('[data-cy="image-detail"]').should('be.visible');
-      cy.get('[data-cy="timeline-item"]').should('have.length', 6);
-      cy.get('[data-cy="timeline-item"]').then(($items) => {
+      dashboardPage.imageDetails().should('be.visible');
+      dashboardPage.statusTimeline().should('have.length', 6);
+      dashboardPage.statusTimeline().then(($items) => {
         expect(
           $items.toArray().map((item) => item.textContent?.trim()),
         ).to.deep.equal([
@@ -92,14 +92,14 @@ describe('Dashboard web — imágenes y filtros', () => {
           'PROCESSED',
         ]);
       });
-      cy.get('[data-cy="detail-detections"]').should(
+      dashboardPage.detectionSummary().should(
         'contain.text',
         'OIL_SPILL_TERRAIN',
       );
-      cy.get('[data-cy="bbox"]').should('be.visible');
-      cy.get('[data-cy="bbox"]').should('have.attr', 'stroke', '#dc2626');
-      cy.get('[data-cy="bbox"]').should('have.attr', 'x', '120');
-      cy.get('[data-cy="bbox"]').should('have.attr', 'y', '80');
+      dashboardPage.boundingBox().should('be.visible');
+      dashboardPage.boundingBox().should('have.attr', 'stroke', '#dc2626');
+      dashboardPage.boundingBox().should('have.attr', 'x', '120');
+      dashboardPage.boundingBox().should('have.attr', 'y', '80');
     });
   });
 
@@ -169,16 +169,17 @@ describe('Dashboard web — imágenes y filtros', () => {
           filter.label === 'TODOS'
             ? records
             : records.filter((record) => record.status === filter.label);
-        const row = (id: string) => cy.get(`tr[data-image-id="${id}"]`);
 
-        cy.visit('/');
-        cy.get('[data-cy="filter-status"]').select(filter.value);
-        cy.get('tbody tr').should('have.length', filter.expectedCount);
+        dashboardPage.visit();
+        dashboardPage.filterByStatus(filter.value);
+        dashboardPage
+          .visibleImageRows()
+          .should('have.length', filter.expectedCount);
 
         for (const record of expectedRecords) {
-          row(record.id).should('be.visible');
-          row(record.id)
-            .find('[data-cy="status-badge"]')
+          dashboardPage.imageRow(record.id).should('be.visible');
+          dashboardPage
+            .imageStatusBadge(record.id)
             .should('have.text', record.status);
         }
       });
