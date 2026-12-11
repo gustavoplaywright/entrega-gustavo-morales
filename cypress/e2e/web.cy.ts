@@ -166,7 +166,7 @@ describe('Dashboard web — imágenes y filtros', () => {
         return { records };
       }).then(({ records }) => {
         const expectedRecords =
-          filter.label === 'TODOS'
+          filter.label === 'ATODOS'
             ? records
             : records.filter((record) => record.status === filter.label);
 
