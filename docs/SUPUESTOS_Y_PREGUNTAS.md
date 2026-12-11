@@ -48,7 +48,7 @@
 - **Qué dice (o no dice) el requerimiento:** la clave termina en `{nombre}.{jpg|jpeg|png}`, pero no define si el nombre puede estar vacío, longitud máxima ni caracteres permitidos.
 - **Qué asumí y por qué:** asumí que debe existir un nombre base identificable y que deberían definirse límites y una política de caracteres antes de aceptar entradas arbitrarias.
 - **Riesgo si mi supuesto es incorrecto:** nombres vacíos o extremos pueden dificultar auditoría, búsquedas, visualización e integración. Rechazar caracteres legítimos también podría bloquear cargas válidas.
-- **Cómo lo reflejé en los tests (archivo / test):** la exploración manual en `docs/HALLAZGOS.md` registra H5 (`.jpg`), H9 (2.052 caracteres aceptados) y H10 (caracteres especiales aceptados). No son casos automatizados en los specs actuales.
+- **Cómo lo reflejé en los tests (archivo / test):** `TC-HALLAZGO-H5`, `TC-HALLAZGO-H9` y `TC-HALLAZGO-H10` en `cypress/e2e/web.cy.ts` caracterizan la aceptación observada de `.jpg`, un nombre de 2.052 caracteres y caracteres especiales. Registran el comportamiento actual; no fijan una política de nombres deseada.
 - **Pregunta para el equipo:** ¿Cuál es la longitud máxima y la lista de caracteres permitidos? ¿Se acepta `.jpg` sin nombre base?
 
 ## S7. Zoom requerido y rango permitido
@@ -56,7 +56,7 @@
 - **Qué dice (o no dice) el requerimiento:** para el servicio de derrames se requiere zoom `2`; no indica si zoom es obligatorio para toda imagen ni su rango válido.
 - **Qué asumí y por qué:** interpreté zoom distinto de `2` como no elegible para detección de derrame; asumí que valores negativos o ausentes deberían validarse, pero esa regla necesita confirmación.
 - **Riesgo si mi supuesto es incorrecto:** aceptar valores inválidos puede producir decisiones incorrectas; exigirlos sin necesidad puede rechazar imágenes que sí podrían procesarse por otros servicios.
-- **Cómo lo reflejé en los tests (archivo / test):** `TC-DT-ZOOM-1` en `cypress/e2e/api-risk.cy.ts` comprueba ausencia de detección con zoom `1`. La exploración manual H6/H8 en `docs/HALLAZGOS.md` observó que `-1` se acepta y que un campo vacío se guarda como `0`; no está automatizado.
+- **Cómo lo reflejé en los tests (archivo / test):** `TC-DT-ZOOM-1` en `cypress/e2e/api-risk.cy.ts` comprueba ausencia de detección con zoom `1`. `TC-HALLAZGO-H6` y `TC-HALLAZGO-H8` en `cypress/e2e/web.cy.ts` caracterizan la aceptación de `-1` y el guardado de un campo vacío como `0`; no fijan el rango válido esperado.
 - **Pregunta para el equipo:** ¿Zoom es obligatorio y cuál es su rango válido para cada tipo de imagen/servicio?
 
 ## S8. Número de serie del dron obligatorio
@@ -64,7 +64,7 @@
 - **Qué dice (o no dice) el requerimiento:** batches se agrupan por número de serie del dron y los duplicados lo usan como atributo, pero no define qué pasa si falta.
 - **Qué asumí y por qué:** asumí que el serial debe ser no vacío para poder separar lotes y atribuir correctamente las imágenes.
 - **Riesgo si mi supuesto es incorrecto:** imágenes sin serial pueden quedar sin atribución o agruparse con otras imágenes sin serial.
-- **Cómo lo reflejé en los tests (archivo / test):** `TC-BATCH-001/002/003` en `cypress/e2e/api-risk.cy.ts` y `cypress/e2e/api.cy.ts` usan seriales presentes; la exploración manual H7 en `docs/HALLAZGOS.md` observó que el formulario acepta serial vacío. No hay un caso automatizado para este dato ausente.
+- **Cómo lo reflejé en los tests (archivo / test):** `TC-BATCH-001/002/003` en `cypress/e2e/api-risk.cy.ts` y `cypress/e2e/api.cy.ts` usan seriales presentes. `TC-HALLAZGO-H7` en `cypress/e2e/web.cy.ts` caracteriza la aceptación del serial vacío; no determina cuál debería ser la política correcta.
 - **Pregunta para el equipo:** ¿Se debe rechazar una imagen sin serial, asignarle una identidad alternativa o aislarla en su propio batch?
 
 ## S9. Enrutamiento y respuestas del servicio de IA
@@ -83,13 +83,13 @@
 - **Cómo lo reflejé en los tests (archivo / test):** `TC-FLOW-001` comprueba secuencia y orden cronológico; `TC-ASSOC-001` comprueba `FAILED` en historial. No se accede directamente a tablas ni se prueba recuperación tras reinicio.
 - **Pregunta para el equipo:** ¿Cuál es la retención requerida y qué garantía de durabilidad/auditoría se espera?
 
-## S11. Detalle UI y listado paginado
+## S11. Identificación, paginación y detalle en UI
 
-- **Qué dice (o no dice) el requerimiento:** pide consulta operativa, pero no define el detalle UI, su respuesta ante un registro eliminado ni paginación/máximo de filas.
-- **Qué asumí y por qué:** asumí que la UI debe evitar mostrar datos obsoletos y permitir encontrar los registros relevantes.
-- **Riesgo si mi supuesto es incorrecto:** el operador podría no encontrar imágenes antiguas o ver errores no controlados al desaparecer un registro seleccionado.
-- **Cómo lo reflejé en los tests (archivo / test):** `TC-UI-001` y `TC-UI-STATUS-*` en `cypress/e2e/web.cy.ts` cubren filtros, conteos y casos con/sin detecciones; `TC-UI-002` verifica el detalle, historial y bounding box. La paginación de la UI no está cubierta. H1 y H3 en `docs/HALLAZGOS.md` documentan hallazgos relacionados.
-- **Pregunta para el equipo:** ¿Qué datos debe exponer el detalle y cómo debería reaccionar ante 404 y más de 100 imágenes?
+- **Qué dice (o no dice) el requerimiento:** pide consulta operativa, pero no define cómo distinguir filas con datos visibles repetidos, la paginación ni la respuesta del detalle ante un registro eliminado.
+- **Qué asumí y por qué:** asumí que la UI debe ayudar a identificar registros, permitir encontrar imágenes antiguas y evitar mostrar datos obsoletos o errores no controlados.
+- **Riesgo si mi supuesto es incorrecto:** el operador podría seleccionar una imagen equivocada, no encontrar registros antiguos o ver una excepción cuando desaparece un registro seleccionado.
+- **Cómo lo reflejé en los tests (archivo / test):** `TC-UI-001`, `TC-UI-002` y `TC-UI-STATUS-*` en `cypress/e2e/web.cy.ts` cubren flujos normales. `TC-HALLAZGO-H1`, `TC-HALLAZGO-H2` y `TC-HALLAZGO-H3` caracterizan, respectivamente, el límite de 100 filas, las filas no distinguibles y el detalle obsoleto tras un reset; no establecen por sí solos el comportamiento requerido.
+- **Pregunta para el equipo:** ¿Qué identificador debe mostrar cada fila y cómo debería reaccionar la UI ante 404 y más de 100 imágenes?
 
 ## S-12. Obligatoriedad de los campos de una detección
 
@@ -106,3 +106,11 @@
   pregunta pendiente; no se afirma que esos escenarios estén cubiertos.
 - **Pregunta para producto:** ¿qué campos son obligatorios en una
   detección y cuál es el rango de confidence?
+
+## S13. Registro de archivos ignorados
+
+- **Qué dice (o no dice) el requerimiento:** se observan respuestas `ignored` para extensiones no admitidas y objetos ya procesados, pero no se define si esos eventos deben quedar consultables o filtrables después de la respuesta inicial.
+- **Qué asumí y por qué:** asumí que no deben incorporarse al procesamiento de imágenes, pero que conservar un registro o resumen con el archivo y el motivo podría ser necesario para la trazabilidad operativa.
+- **Riesgo si mi supuesto es incorrecto:** sin un registro consultable, el equipo podría no identificar qué archivos se ignoran ni diagnosticar el motivo; persistirlos sin necesidad también ampliaría el alcance de almacenamiento.
+- **Cómo lo reflejé en los tests (archivo / test):** `TC-HALLAZGO-H4` en `cypress/e2e/web.cy.ts` caracteriza que la API responde `ignored` y que esos archivos no aparecen en la lista de imágenes ni en el filtro. No afirma que deban almacenarse.
+- **Pregunta para el equipo:** ¿Se requiere conservar y consultar los archivos ignorados con su tipo y motivo, o es suficiente con la respuesta inmediata de la ingesta?

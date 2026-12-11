@@ -1,12 +1,85 @@
 import {
+  api,
   configureSimulator,
   defaultMetadata,
+  missionId,
   runApi,
   resetSimulator,
   submitImage,
   waitForImageStatus,
 } from '../support/test-support';
 import { dashboardPage } from '../page/dashboard.page';
+
+interface ObservedImage {
+  id: string;
+  fileName: string;
+  status: string;
+  waypointId?: string | null;
+  detectionsCount?: number;
+  droneSerial?: string | null;
+  zoom?: number | null;
+}
+
+interface ImageListResponse {
+  items: ObservedImage[];
+}
+
+interface DashboardUpload {
+  fileName: string;
+  waypoint?: string;
+  mode?: string;
+  zoom?: string;
+  drone?: string;
+}
+
+async function findImageByFileName(fileName: string): Promise<ObservedImage> {
+  const deadline = Date.now() + 10_000;
+
+  while (Date.now() < deadline) {
+    const response = await api.get('/api/images?limit=100');
+    if (!response.ok) {
+      throw new Error(`Image list failed with HTTP ${response.status}`);
+    }
+
+    const body = (await response.json()) as ImageListResponse;
+    const image = body.items.find((item) => item.fileName === fileName);
+    if (image) return image;
+
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+
+  throw new Error(`Image ${fileName} was not listed within 10000ms`);
+}
+
+async function getObservedImage(id: string): Promise<ObservedImage> {
+  const response = await api.get(`/api/images/${id}`);
+  if (!response.ok) {
+    throw new Error(`Image lookup failed with HTTP ${response.status}`);
+  }
+  return (await response.json()) as ObservedImage;
+}
+
+function submitDashboardUpload(options: DashboardUpload): void {
+  cy.get('#waypoint').select(options.waypoint ?? 'WP-02');
+  cy.get('#file-name')
+    .clear()
+    .type(options.fileName, {
+      parseSpecialCharSequences: false,
+      delay: 0,
+      timeout: 15_000,
+    });
+  cy.get('#mode').select(options.mode ?? 'rgb');
+
+  const zoom = options.zoom ?? '2';
+  cy.get('#zoom').clear();
+  if (zoom !== '') cy.get('#zoom').type(zoom);
+
+  const drone = options.drone ?? 'DRONE-HALLAZGO';
+  cy.get('#drone').clear();
+  if (drone !== '') cy.get('#drone').type(drone);
+
+  cy.contains('button', 'Enviar evento').click();
+}
 
 describe('Dashboard web — imágenes y filtros', () => {
   beforeEach(() =>
@@ -186,4 +259,296 @@ describe('Dashboard web — imágenes y filtros', () => {
       });
     });
   }
+
+  it('TC-HALLAZGO-H1 reproduce el límite de 100 filas del dashboard', function () {
+    this.timeout(90_000);
+
+    return runApi(async () => {
+      for (let index = 0; index < 207; index += 1) {
+        await submitImage(`h1-page-limit-${index}.jpg`, { metadata: null });
+      }
+
+      const firstResponse = await api.get('/api/images?page=1&limit=100');
+      const secondResponse = await api.get('/api/images?page=2&limit=100');
+      const firstPage = (await firstResponse.json()) as ImageListResponse & {
+        total: number;
+      };
+      const secondPage = (await secondResponse.json()) as ImageListResponse;
+
+      expect(firstResponse.status).to.equal(200);
+      expect(secondResponse.status).to.equal(200);
+      expect(firstPage.total).to.equal(207);
+      expect(firstPage.items).to.have.length(100);
+      expect(secondPage.items).to.have.length(100);
+      expect(
+        secondPage.items.some((image) =>
+          firstPage.items.some((firstImage) => firstImage.id === image.id),
+        ),
+      ).to.equal(false);
+    }).then(() => {
+      dashboardPage.visit();
+      cy.contains('Mostrando 100 imágenes').should('be.visible');
+      dashboardPage.visibleImageRows().should('have.length', 100);
+      cy.contains('button', /siguiente|anterior|cargar más/i).should(
+        'not.exist',
+      );
+    });
+  });
+
+  it('TC-HALLAZGO-H2 reproduce filas visibles idénticas para imágenes distintas', function () {
+    this.timeout(60_000);
+    const fileName = 'pad_spill_ui_001.jpg';
+
+    return runApi(async () => {
+      let lastId = '';
+      for (let index = 0; index < 99; index += 1) {
+        const { id } = await submitImage(fileName, {
+          metadata: defaultMetadata({
+            droneSerial: `DRONE-H2-${index}`,
+            cameraSerial: `CAM-H2-${index}`,
+            latitude: -38.956,
+            longitude: -68.06,
+          }),
+        });
+        lastId = id;
+      }
+
+      await waitForImageStatus(lastId, 'PROCESSED');
+      const response = await api.get('/api/images?limit=100');
+      const body = (await response.json()) as ImageListResponse & {
+        total: number;
+      };
+
+      expect(response.status).to.equal(200);
+      expect(body.total).to.equal(99);
+      expect(body.items).to.have.length(99);
+      expect(new Set(body.items.map((image) => image.id)).size).to.equal(99);
+      expect(
+        body.items.every(
+          (image) =>
+            image.fileName === fileName &&
+            image.waypointId === 'WP-06' &&
+            image.status === 'PROCESSED' &&
+            image.detectionsCount === 0,
+        ),
+      ).to.equal(true);
+    }).then(() => {
+      dashboardPage.visit();
+      dashboardPage.visibleImageRows().should('have.length', 99);
+      dashboardPage.visibleImageRows().then(($rows) => {
+        const displayedCells = $rows.toArray().map((row) =>
+          Array.from(row.querySelectorAll('td')).map((cell) =>
+            cell.textContent?.trim(),
+          ),
+        );
+
+        expect(displayedCells[0]).to.deep.equal([
+          fileName,
+          'WP-06',
+          'PROCESSED',
+          '0',
+        ]);
+        expect(
+          new Set(displayedCells.map((cells) => cells.join('|'))).size,
+        ).to.equal(1);
+      });
+    });
+  });
+
+  it('TC-HALLAZGO-H3 reproduce el detalle obsoleto y el TypeError tras un reset', () => {
+    let observedError: string | undefined;
+
+    return runApi(async () => {
+      const { id } = await submitImage('reset-detail-spill.jpg', {
+        metadata: defaultMetadata({
+          droneSerial: 'DRONE-BUG-RESET',
+          latitude: -38.952,
+          longitude: -68.06,
+        }),
+      });
+      await waitForImageStatus(id, 'PROCESSED');
+      return id;
+    }).then((id) => {
+      dashboardPage.visit();
+      dashboardPage.imageRow(id).should('be.visible');
+      dashboardPage.openImageDetails(id);
+      dashboardPage.imageDetails().should('be.visible');
+
+      cy.on('uncaught:exception', (error) => {
+        if (error.message.includes('dets.map is not a function')) {
+          observedError = error.message;
+          return false;
+        }
+        return undefined;
+      });
+
+      return runApi(async () => {
+        await resetSimulator();
+        const responses = await Promise.all([
+          api.get(`/api/images/${id}`),
+          api.get(`/api/images/${id}/status-history`),
+          api.get(`/api/images/${id}/detections`),
+        ]);
+        return responses.map((response) => response.status);
+      }).then((statuses) => {
+        expect(statuses).to.deep.equal([404, 404, 404]);
+        cy.contains('Mostrando 0 imágenes').should('be.visible');
+        dashboardPage.imageDetails().should('be.visible');
+        cy.wrap(null).should(() => {
+          expect(observedError).to.contain('dets.map is not a function');
+        });
+      });
+    });
+  });
+
+  it('TC-HALLAZGO-H4 reproduce que los archivos ignorados no quedan en la lista', () => {
+    dashboardPage.visit();
+    cy.get('#file-name').clear().type('drone-upload-video.mp4');
+    cy.contains('button', 'Enviar evento').click();
+    cy.contains('Evento ignored').should('be.visible');
+
+    return runApi(async () => {
+      const ignoredKeys = [
+        `${missionId}/raw/telemetry.srt`,
+        `${missionId}/raw/flight.dat`,
+        `${missionId}/processed/already-processed.jpg`,
+      ];
+      const results = [];
+
+      for (const key of ignoredKeys) {
+        const response = await api.post('/api/lambda/events', { key });
+        results.push({
+          status: response.status,
+          body: await response.json(),
+        });
+      }
+
+      const imagesResponse = await api.get('/api/images?limit=100');
+      const images = (await imagesResponse.json()) as ImageListResponse & {
+        total: number;
+      };
+
+      return { results, images };
+    }).then(({ results, images }) => {
+      expect(results.map((result) => result.status)).to.deep.equal([
+        200, 200, 200,
+      ]);
+      expect(results.map((result) => result.body.outcome)).to.deep.equal([
+        'ignored',
+        'ignored',
+        'ignored',
+      ]);
+      expect(images.total).to.equal(0);
+      cy.get('#filter')
+        .find('option')
+        .then(($options) => {
+          expect(
+            $options.toArray().map((option) => option.textContent?.trim()),
+          ).not.to.include('IGNORED');
+        });
+    });
+  });
+
+  it('TC-HALLAZGO-H5 registra que la UI acepta .jpg sin nombre base', () => {
+    const fileName = '.jpg';
+    dashboardPage.visit();
+    submitDashboardUpload({ fileName, drone: 'DRONE-H5' });
+
+    return runApi(async () => {
+      const listed = await findImageByFileName(fileName);
+      await waitForImageStatus(listed.id, 'PROCESSED');
+      return getObservedImage(listed.id);
+    }).then((image) => {
+      expect(image.fileName).to.equal(fileName);
+      expect(image.status).to.equal('PROCESSED');
+    });
+  });
+
+  it('TC-HALLAZGO-H6 registra que la UI acepta y guarda zoom negativo', () => {
+    const fileName = 'h5-negative-zoom.jpg';
+    dashboardPage.visit();
+    submitDashboardUpload({
+      fileName,
+      drone: 'DRONE-BUG-H5-2',
+      zoom: '-1',
+    });
+
+    return runApi(async () => {
+      const listed = await findImageByFileName(fileName);
+      await waitForImageStatus(listed.id, 'PROCESSED');
+      return getObservedImage(listed.id);
+    }).then((image) => {
+      expect(image.fileName).to.equal(fileName);
+      expect(image.status).to.equal('PROCESSED');
+      expect(image.zoom).to.equal(-1);
+    });
+  });
+
+  it('TC-HALLAZGO-H7 registra que la UI acepta el dron vacío', () => {
+    const fileName = 'h5-missing-drone.jpg';
+    dashboardPage.visit();
+    submitDashboardUpload({ fileName, drone: '' });
+
+    return runApi(async () => {
+      const listed = await findImageByFileName(fileName);
+      await waitForImageStatus(listed.id, 'PROCESSED');
+      return getObservedImage(listed.id);
+    }).then((image) => {
+      expect(image.fileName).to.equal(fileName);
+      expect(image.status).to.equal('PROCESSED');
+      expect(image.droneSerial).to.equal('');
+    });
+  });
+
+  it('TC-HALLAZGO-H8 registra que zoom vacío se guarda como cero', () => {
+    const fileName = 'h5-missing-zoom.jpg';
+    dashboardPage.visit();
+    submitDashboardUpload({
+      fileName,
+      drone: 'DRONE-BUG-H5-4',
+      zoom: '',
+    });
+
+    return runApi(async () => {
+      const listed = await findImageByFileName(fileName);
+      await waitForImageStatus(listed.id, 'PROCESSED');
+      return getObservedImage(listed.id);
+    }).then((image) => {
+      expect(image.fileName).to.equal(fileName);
+      expect(image.status).to.equal('PROCESSED');
+      expect(image.zoom).to.equal(0);
+    });
+  });
+
+  it('TC-HALLAZGO-H9 registra la aceptación de un nombre de 2052 caracteres', function () {
+    this.timeout(30_000);
+    const fileName = `${'a'.repeat(2048)}.jpg`;
+    dashboardPage.visit();
+    submitDashboardUpload({ fileName, drone: 'DRONE-H9' });
+
+    return runApi(async () => {
+      const listed = await findImageByFileName(fileName);
+      await waitForImageStatus(listed.id, 'PROCESSED');
+      return getObservedImage(listed.id);
+    }).then((image) => {
+      expect(fileName).to.have.length(2052);
+      expect(image.fileName).to.equal(fileName);
+      expect(image.status).to.equal('PROCESSED');
+    });
+  });
+
+  it('TC-HALLAZGO-H10 registra la aceptación de caracteres especiales en el nombre', () => {
+    const fileName = "h5 special !@#$%^&()[]{}+=,;'.jpg";
+    dashboardPage.visit();
+    submitDashboardUpload({ fileName, drone: 'DRONE-H10' });
+
+    return runApi(async () => {
+      const listed = await findImageByFileName(fileName);
+      await waitForImageStatus(listed.id, 'PROCESSED');
+      return getObservedImage(listed.id);
+    }).then((image) => {
+      expect(image.fileName).to.equal(fileName);
+      expect(image.status).to.equal('PROCESSED');
+    });
+  });
 });

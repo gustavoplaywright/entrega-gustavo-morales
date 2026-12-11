@@ -150,3 +150,5 @@
   - La API conservó exactamente `h5 special !@#$%^&()[]{}+=,;'.jpg`.
   - Captura: [![H10: nombre con caracteres especiales aceptado](../assets/evidencia/h10-caracteres-especiales.png)](../assets/evidencia/h10-caracteres-especiales.png)
 - **Dónde creo que está el origen:** no existe una regla de allowlist de caracteres en el formulario ni en el procesamiento de la clave.
+
+La mayoría de estos casos se desprenden de validaciones manuales y dependen de reglas de producto aún no definidas claramente en el hallazgo. No corresponde convertir una observación en una expectativa automatizada hasta acordar el comportamiento esperado. Sino quedarían tests en rojo fallido hasta tanto no se acuerde  un detalle con un criterio asumido.
