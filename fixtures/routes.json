@@ -1,0 +1,20 @@
+[
+  {
+    "id": "aaaaaaaa-0000-4000-8000-000000000001",
+    "name": "Ruta pads Norte",
+    "status": "active",
+    "inspectionType": "oilpad"
+  },
+  {
+    "id": "aaaaaaaa-0000-4000-8000-000000000002",
+    "name": "Ruta línea 132kV",
+    "status": "active",
+    "inspectionType": "powerline"
+  },
+  {
+    "id": "aaaaaaaa-0000-4000-8000-000000000003",
+    "name": "Ruta pads Sur",
+    "status": "inactive",
+    "inspectionType": "oilpad"
+  }
+]

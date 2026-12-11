@@ -1,0 +1,51 @@
+name: Cypress CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Verify required deliverables
+        run: |
+          for file in \
+            docs/PLAN_DE_PRUEBAS.md \
+            docs/SUPUESTOS_Y_PREGUNTAS.md \
+            docs/DECISIONES.md; do
+            if [ ! -s "$file" ]; then
+              echo "::error file=$file::Required deliverable is missing or empty"
+              exit 1
+            fi
+          done
+          if ! find cypress/e2e -maxdepth 1 -type f -name '*.cy.ts' -print -quit | grep -q .; then
+            echo "::error::No Cypress TypeScript specs found in cypress/e2e"
+            exit 1
+          fi
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Run Cypress suite
+        uses: cypress-io/github-action@v6
+        with:
+          install: false
+          start: npm start
+          wait-on: http://localhost:4000/health
+          command: npm run cy:run

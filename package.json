@@ -1,0 +1,25 @@
+{
+  "name": "qa-challenge-spill-lifecycle",
+  "version": "2.0.0",
+  "private": true,
+  "description": "Prueba técnica QA - Ciclo de vida de imágenes y servicio de derrames (Cypress + TypeScript)",
+  "scripts": {
+    "start": "node mock/server.js",
+    "cy:open": "cypress open",
+    "cy:run": "cypress run",
+    "cy:report": "node scripts/cypress-report.cjs",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "express": "^4.19.2"
+  },
+  "devDependencies": {
+    "cypress": "^13.17.0",
+    "mochawesome": "^8.1.1",
+    "mochawesome-report-generator": "^6.3.2",
+    "typescript": "^5.6.0"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Image Lifecycle · Derrames</title>
+<style>
+  :root { font-family: system-ui, sans-serif; color: #1f2937; }
+  body { margin: 0; background: #f3f4f6; }
+  header { background: #0f172a; color: #fff; padding: 12px 24px; }
+  main { display: grid; grid-template-columns: 330px 1fr; gap: 16px; padding: 16px 24px; }
+  section { background: #fff; border-radius: 8px; padding: 16px; box-shadow: 0 1px 2px rgba(0,0,0,.08); margin-bottom: 16px; }
+  h2 { margin: 0 0 12px; font-size: 16px; }
+  label { display: block; font-size: 12px; margin: 8px 0 2px; color: #4b5563; }
+  input, select, button { font: inherit; padding: 6px 8px; width: 100%; box-sizing: border-box; }
+  button { cursor: pointer; background: #2563eb; color: #fff; border: 0; border-radius: 6px; margin-top: 12px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid #e5e7eb; }
+  tbody tr { cursor: pointer; } tbody tr:hover { background: #f9fafb; } tbody tr.selected { background: #eff6ff; }
+  .toolbar { display: flex; gap: 8px; align-items: center; margin-bottom: 12px; }
+  .toolbar select { width: 220px; }
+  .badge { padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; background: #e5e7eb; }
+  .st-QUEUED { background: #fef3c7; color: #92400e; }
+  .st-PROCESSED { background: #d1fae5; color: #065f46; }
+  .st-ERROR, .st-FAILED { background: #fee2e2; color: #991b1b; }
+  .st-DUPLICATE, .st-UNASSOCIATED { background: #e0e7ff; color: #3730a3; }
+  .banner { margin-top: 12px; padding: 8px; border-radius: 6px; font-size: 13px; background: #d1fae5; color: #065f46; }
+  .banner.err { background: #fee2e2; color: #991b1b; }
+  .detail { display: grid; grid-template-columns: 420px 1fr; gap: 16px; }
+  .canvas { position: relative; width: 400px; height: 300px; background: repeating-linear-gradient(45deg, #d1d5db, #d1d5db 10px, #e5e7eb 10px, #e5e7eb 20px); border: 1px solid #9ca3af; }
+  .canvas svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  ol { padding-left: 18px; font-size: 13px; margin: 0; } li { margin-bottom: 4px; }
+  dl { display: grid; grid-template-columns: 120px 1fr; gap: 4px 8px; font-size: 13px; margin: 0 0 12px; }
+  dt { color: #6b7280; } dd { margin: 0; word-break: break-all; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<header><strong>Image Lifecycle</strong> · Servicio de derrames en suelo</header>
+<main>
+  <div>
+    <section>
+      <h2>Simular evento de subida</h2>
+      <form id="event-form" data-cy="event-form">
+        <label for="waypoint">Posición (waypoint)</label>
+        <select id="waypoint" data-cy="select-waypoint"></select>
+        <label for="file-name">Nombre de archivo</label>
+        <input id="file-name" data-cy="input-file-name" value="pad_spill_ui_001.jpg" />
+        <label for="mode">Tipo de imagen</label>
+        <select id="mode" data-cy="select-mode"><option value="rgb">RGB</option><option value="thermal">Térmica</option></select>
+        <label for="zoom">Zoom</label>
+        <input id="zoom" data-cy="input-zoom" type="number" value="2" />
+        <label for="drone">Dron</label>
+        <input id="drone" data-cy="input-drone" value="DRONE-01" />
+        <button type="submit" data-cy="submit-event">Enviar evento</button>
+      </form>
+      <div id="result" data-cy="event-result" class="banner" hidden></div>
+    </section>
+    <section>
+      <h2>Batches del buffer</h2>
+      <ul id="batches" data-cy="batches-list" style="padding-left:16px;font-size:12px"></ul>
+    </section>
+  </div>
+
+  <div>
+    <section>
+      <h2>Imágenes</h2>
+      <div class="toolbar">
+        <select id="filter" data-cy="filter-status">
+          <option value="">Todos los estados</option>
+          <option>QUEUED</option><option>PROCESSED</option><option>ERROR</option><option>FAILED</option>
+          <option>DUPLICATE</option><option>UNASSOCIATED</option>
+        </select>
+        <span id="count" data-cy="images-count"></span>
+      </div>
+      <table data-cy="images-table">
+        <thead><tr><th>Archivo</th><th>Waypoint</th><th>Estado</th><th>Detecciones</th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+      <p id="empty" data-cy="empty-state" hidden>No hay imágenes para mostrar.</p>
+    </section>
+
+    <section id="detail" data-cy="image-detail" hidden>
+      <h2>Detalle de imagen</h2>
+      <div class="detail">
+        <div>
+          <div class="canvas" data-cy="image-canvas"><svg id="svg" data-cy="bbox-layer"></svg></div>
+          <p style="font-size:12px;color:#6b7280">Vista esquemática. El bounding box se escala al tamaño de la imagen.</p>
+        </div>
+        <div>
+          <dl id="detail-body"></dl>
+          <h2 style="font-size:14px">Historial de estados</h2>
+          <ol id="timeline" data-cy="timeline"></ol>
+        </div>
+      </div>
+    </section>
+  </div>
+</main>
+
+<script>
+  const $ = (id) => document.getElementById(id);
+  let selected = null;
+  let waypoints = [];
+
+  async function init() {
+    waypoints = await (await fetch('/api/waypoints')).json();
+    $('waypoint').innerHTML = waypoints.map((w) =>
+      `<option value="${w.id}">${w.id} · ${(w.tags.asset_type_face[0] || w.tags.location_type[0])} · ${w.tags.intention_mode[0]}</option>`).join('');
+    refresh();
+    setInterval(refresh, 1000);
+  }
+
+  async function loadImages() {
+    const status = $('filter').value;
+    const res = await fetch(`/api/images?limit=100${status ? `&status=${status}` : ''}`);
+    const { items } = await res.json();
+    $('rows').innerHTML = items.map((i) => `
+      <tr data-cy="image-row" data-image-id="${i.id}" class="${i.id === selected ? 'selected' : ''}">
+        <td data-cy="cell-name">${i.fileName}</td>
+        <td data-cy="cell-waypoint">${i.waypointId ?? '-'}</td>
+        <td><span data-cy="status-badge" class="badge st-${i.status}">${i.status}</span></td>
+        <td data-cy="cell-detections">${i.detectionsCount}</td>
+      </tr>`).join('');
+    $('count').textContent = `Mostrando ${items.length} imágenes`;
+    $('empty').hidden = items.length > 0;
+    document.querySelectorAll('[data-cy="image-row"]').forEach((tr) =>
+      tr.addEventListener('click', () => { selected = tr.dataset.imageId; refresh(); }));
+  }
+
+  async function loadBatches() {
+    const batches = await (await fetch('/api/buffer/batches')).json();
+    $('batches').innerHTML = batches.map((b) =>
+      `<li data-cy="batch-item" data-batch-id="${b.id}">${b.droneSerial} · ${b.status} · ${b.imageIds.length} img</li>`).join('');
+  }
+
+  async function loadDetail() {
+    if (!selected) return;
+    const [img, hist, dets] = await Promise.all([
+      fetch(`/api/images/${selected}`).then((r) => r.json()),
+      fetch(`/api/images/${selected}/status-history`).then((r) => r.json()),
+      fetch(`/api/images/${selected}/detections`).then((r) => r.json()),
+    ]);
+    $('detail').hidden = false;
+    $('detail-body').innerHTML = `
+      <dt>ID</dt><dd data-cy="detail-id">${img.id}</dd>
+      <dt>Archivo</dt><dd data-cy="detail-name">${img.fileName}</dd>
+      <dt>Estado</dt><dd data-cy="detail-status">${img.status}</dd>
+      <dt>Waypoint</dt><dd data-cy="detail-waypoint">${img.waypointId ?? '-'}</dd>
+      <dt>Procesada por</dt><dd data-cy="detail-processed-by">${img.processedBy ?? '-'}</dd>
+      <dt>Detecciones</dt><dd data-cy="detail-detections">${dets.map((d) => `${d.typeName} (${d.confidence})`).join(', ') || '-'}</dd>`;
+    $('timeline').innerHTML = hist.map((h) => `<li data-cy="timeline-item">${h.status}</li>`).join('');
+    const svg = $('svg');
+    svg.setAttribute('viewBox', `0 0 ${img.width} ${img.height}`);
+    svg.innerHTML = dets.map((d) => {
+      const b = d.boundingBox;
+      return `<rect data-cy="bbox" data-x1="${b.x_top_left}" data-y1="${b.y_top_left}" data-x2="${b.x_bottom_right}" data-y2="${b.y_bottom_right}"
+        x="${b.x_top_left}" y="${b.y_top_left}" width="${b.x_bottom_right - b.x_top_left}" height="${b.y_bottom_right - b.y_top_left}"
+        fill="rgba(220,38,38,.15)" stroke="#dc2626" stroke-width="${img.width / 200}"></rect>`;
+    }).join('');
+  }
+
+  function refresh() { loadImages(); loadBatches(); loadDetail(); }
+
+  $('filter').addEventListener('change', loadImages);
+  $('event-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const wp = waypoints.find((w) => w.id === $('waypoint').value);
+    const body = {
+      key: `11111111-1111-4111-8111-111111111111/raw/${$('file-name').value.trim()}`,
+      eventName: 'ObjectCreated:Put',
+      metadata: {
+        droneSerial: $('drone').value.trim(), cameraSerial: 'CAM-UI', captureDate: new Date().toISOString(),
+        latitude: wp.latitude, longitude: wp.longitude, mode: $('mode').value,
+        source: $('mode').value === 'rgb' ? 'ZoomCamera' : 'InfraredCamera', zoom: Number($('zoom').value), width: 4000, height: 3000,
+      },
+    };
+    const res = await fetch('/api/lambda/events', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    const data = await res.json().catch(() => ({}));
+    const r = $('result');
+    r.hidden = false;
+    r.className = res.ok ? 'banner' : 'banner err';
+    r.textContent = res.ok ? `Evento ${data.outcome}${data.imageId ? ` (${data.imageId.slice(0, 8)})` : ''}` : `Rechazado: ${data.reason || data.error}`;
+    setTimeout(refresh, 300);
+  });
+  init();
+</script>
+</body>
+</html>

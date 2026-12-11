@@ -1,0 +1,189 @@
+[
+  {
+    "id": "WP-01",
+    "routeId": "aaaaaaaa-0000-4000-8000-000000000001",
+    "geodataId": "G-PAD-01",
+    "latitude": -38.951,
+    "longitude": -68.06,
+    "tags": {
+      "route_type": [
+        "oilpad_inspection"
+      ],
+      "location_type": [
+        "pad"
+      ],
+      "asset_type_face": [
+        "pad"
+      ],
+      "intention_mode": [
+        "detail"
+      ]
+    }
+  },
+  {
+    "id": "WP-02",
+    "routeId": "aaaaaaaa-0000-4000-8000-000000000001",
+    "geodataId": "G-BES-01",
+    "latitude": -38.952,
+    "longitude": -68.06,
+    "tags": {
+      "route_type": [
+        "oilpad_inspection"
+      ],
+      "location_type": [
+        "pad"
+      ],
+      "asset_type_face": [
+        "bes"
+      ],
+      "intention_mode": [
+        "detail"
+      ]
+    }
+  },
+  {
+    "id": "WP-03",
+    "routeId": "aaaaaaaa-0000-4000-8000-000000000001",
+    "geodataId": "G-PCP-01",
+    "latitude": -38.953,
+    "longitude": -68.06,
+    "tags": {
+      "route_type": [
+        "oilpad_inspection"
+      ],
+      "location_type": [
+        "pad"
+      ],
+      "asset_type_face": [
+        "pcp"
+      ],
+      "intention_mode": [
+        "detail"
+      ]
+    }
+  },
+  {
+    "id": "WP-04",
+    "routeId": "aaaaaaaa-0000-4000-8000-000000000001",
+    "geodataId": "G-AIB-01",
+    "latitude": -38.954,
+    "longitude": -68.06,
+    "tags": {
+      "route_type": [
+        "oilpad_inspection"
+      ],
+      "location_type": [
+        "pad"
+      ],
+      "asset_type_face": [
+        "aib"
+      ],
+      "intention_mode": [
+        "detail"
+      ]
+    }
+  },
+  {
+    "id": "WP-05",
+    "routeId": "aaaaaaaa-0000-4000-8000-000000000001",
+    "geodataId": "G-PAD-02",
+    "latitude": -38.955,
+    "longitude": -68.06,
+    "tags": {
+      "route_type": [
+        "oilpad_inspection"
+      ],
+      "location_type": [
+        "pad"
+      ],
+      "asset_type_face": [
+        "pad"
+      ],
+      "intention_mode": [
+        "overview"
+      ]
+    }
+  },
+  {
+    "id": "WP-06",
+    "routeId": "aaaaaaaa-0000-4000-8000-000000000002",
+    "geodataId": "G-LINE-01",
+    "latitude": -38.956,
+    "longitude": -68.06,
+    "tags": {
+      "route_type": [
+        "powerline_inspection"
+      ],
+      "location_type": [
+        "powerline"
+      ],
+      "asset_type_face": [],
+      "intention_mode": [
+        "detail"
+      ]
+    }
+  },
+  {
+    "id": "WP-07",
+    "routeId": "aaaaaaaa-0000-4000-8000-000000000003",
+    "geodataId": "G-PAD-03",
+    "latitude": -38.957,
+    "longitude": -68.06,
+    "tags": {
+      "route_type": [
+        "oilpad_inspection"
+      ],
+      "location_type": [
+        "pad"
+      ],
+      "asset_type_face": [
+        "pad"
+      ],
+      "intention_mode": [
+        "detail"
+      ]
+    }
+  },
+  {
+    "id": "WP-08",
+    "routeId": "aaaaaaaa-0000-4000-8000-000000000001",
+    "geodataId": null,
+    "latitude": -38.958,
+    "longitude": -68.06,
+    "tags": {
+      "route_type": [
+        "oilpad_inspection"
+      ],
+      "location_type": [
+        "pad"
+      ],
+      "asset_type_face": [
+        "pad"
+      ],
+      "intention_mode": [
+        "detail"
+      ]
+    }
+  },
+  {
+    "id": "WP-09",
+    "routeId": "aaaaaaaa-0000-4000-8000-000000000001",
+    "geodataId": "G-AIB-02",
+    "latitude": -38.953,
+    "longitude": -68.06,
+    "tags": {
+      "route_type": [
+        "oilpad_inspection"
+      ],
+      "location_type": [
+        "pad"
+      ],
+      "asset_type_face": [
+        "aib"
+      ],
+      "intention_mode": [
+        "detail"
+      ]
+    }
+  }
+]

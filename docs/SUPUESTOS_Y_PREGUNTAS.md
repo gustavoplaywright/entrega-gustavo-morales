@@ -1,0 +1,108 @@
+# Supuestos y preguntas sobre los requerimientos
+
+> Uno por cada punto ambiguo, incompleto o contradictorio que detectes. No hace falta que consultes: lo que importa es qué decidís y cómo lo justificás.
+
+
+## S1. Volumen
+
+- **Qué dice (o no dice) el requerimiento:** se mencionan 8.000 imágenes por día, pero no cómo se distribuyen: uniformemente, por lotes, en ráfagas o en paralelo. Tampoco define latencias ni umbrales de aceptación.
+- **Qué asumí y por qué:** tomé el volumen como contexto operativo, no como criterio de la suite funcional; los tests procesan pocos registros y reinician el simulador para mantener resultados repetibles.
+- **Riesgo si mi supuesto es incorrecto:** picos o concurrencia pueden saturar la ingesta, acumular backlog, perder eventos o exceder los tiempos esperados.
+- **Cómo lo reflejé en los tests (archivo / test):** no se probaron concurrencia ni carga masiva. `TC-BATCH-001/002` en `cypress/e2e/api-risk.cy.ts` prueban agrupación de pocas imágenes, no throughput.
+- **Pregunta para el equipo:** ¿Cuál es el pico de imágenes por minuto, la concurrencia máxima y el objetivo de latencia/recuperación?
+
+## S2. Vencimiento del buffer
+
+- **Qué dice (o no dice) el requerimiento:** cada imagen del mismo dron reinicia la ventana por defecto de dos segundos. No define el comportamiento en la frontera exacta del TTL, con solicitudes simultáneas ni ante error de despacho.
+- **Qué asumí y por qué:** interpreté “reiniciar” como extender el vencimiento del batch pendiente del mismo serial; un batch ya despachado no se reabre.
+- **Riesgo si mi supuesto es incorrecto:** imágenes consecutivas podrían dividirse en distintos mensajes, mezclarse con otro batch o retrasar el despacho.
+- **Cómo lo reflejé en los tests (archivo / test):** `TC-BATCH-001/002` en `cypress/e2e/api-risk.cy.ts` prueban compartir batch y extender el vencimiento; `TC-BATCH-003` en `cypress/e2e/api.cy.ts` separa drones. Se usan TTL configurados, no se valida el valor por defecto de dos segundos.
+- **Pregunta para el equipo:** ¿Cómo se resuelve una llegada exactamente al vencimiento y qué política de reintento/idempotencia tiene el despacho?
+
+## S3. Evento de subida y contenido real
+
+- **Qué dice (o no dice) el requerimiento:** especifica la clave del evento y sus extensiones, pero no si se valida que el objeto exista, sea legible o contenga una imagen válida.
+- **Qué asumí y por qué:** la suite valida el evento y el flujo del simulador; los nombres de archivo activan respuestas deterministas sin depender de almacenamiento externo.
+- **Riesgo si mi supuesto es incorrecto:** un objeto inexistente, corrupto o con contenido distinto de su extensión podría avanzar en el flujo.
+- **Cómo lo reflejé en los tests (archivo / test):** `TC-ING-001/002` en `cypress/e2e/api.cy.ts` validan extensiones por API. No se cargan bytes ni se verifica un bucket real.
+- **Pregunta para el equipo:** ¿La lambda debe comprobar existencia, MIME type, contenido y dimensiones, o eso corresponde a otro componente?
+
+## S4. Límites y desempate de waypoint
+
+- **Qué dice (o no dice) el requerimiento:** el waypoint más cercano debe estar a un metro o menos, tener geodata y pertenecer a una ruta activa. No define empates, coordenadas inválidas ni precisión/sistema de referencia.
+- **Qué asumí y por qué:** los casos usan coordenadas del simulador y esperan una asociación determinista cuando hay un único waypoint elegible.
+- **Riesgo si mi supuesto es incorrecto:** casos limítrofes o waypoints solapados podrían asociar la imagen con el activo equivocado.
+- **Cómo lo reflejé en los tests (archivo / test):** `TC-ASSOC-BOUNDARY-IN/OUT`, `NO-GEODATA`, `INACTIVE-ROUTE` y `FAR` en `cypress/e2e/api-risk.cy.ts` cubren dentro/fuera y condiciones de elegibilidad; no hay un punto exactamente a un metro ni empate.
+- **Pregunta para el equipo:** ¿Qué waypoint gana en un empate y qué precisión/tolerancia se aplica al límite?
+
+## S5. Criterio de duplicidad
+
+- **Qué dice (o no dice) el requerimiento:** un duplicado comparte dron, cámara, fecha y posición. No especifica normalización ni tolerancia para fecha/coordenadas, ni los casos de campos ausentes.
+- **Qué asumí y por qué:** asumí igualdad de los cuatro valores para considerar duplicado; no inferí tolerancias.
+- **Riesgo si mi supuesto es incorrecto:** puede haber falsos duplicados o capturas repetidas que no se detecten.
+- **Cómo lo reflejé en los tests (archivo / test):** `TC-DUP-001/002` en `cypress/e2e/api-duplicates.cy.ts` prueban la misma combinación con prevención activa/desactivada. No prueban tolerancias ni que dos imágenes con distinto dron se consideren no duplicadas; `TC-BATCH-003` sí comprueba que distintos drones no compartan batch.
+- **Pregunta para el equipo:** ¿Qué normalización o tolerancia se aplica a fecha y coordenadas, y cómo se tratan los seriales ausentes?
+
+## S6. Reglas para el nombre del archivo
+
+- **Qué dice (o no dice) el requerimiento:** la clave termina en `{nombre}.{jpg|jpeg|png}`, pero no define si el nombre puede estar vacío, longitud máxima ni caracteres permitidos.
+- **Qué asumí y por qué:** asumí que debe existir un nombre base identificable y que deberían definirse límites y una política de caracteres antes de aceptar entradas arbitrarias.
+- **Riesgo si mi supuesto es incorrecto:** nombres vacíos o extremos pueden dificultar auditoría, búsquedas, visualización e integración. Rechazar caracteres legítimos también podría bloquear cargas válidas.
+- **Cómo lo reflejé en los tests (archivo / test):** la exploración manual en `docs/HALLAZGOS.md` registra H5 (`.jpg`), H9 (2.052 caracteres aceptados) y H10 (caracteres especiales aceptados). No son casos automatizados en los specs actuales.
+- **Pregunta para el equipo:** ¿Cuál es la longitud máxima y la lista de caracteres permitidos? ¿Se acepta `.jpg` sin nombre base?
+
+## S7. Zoom requerido y rango permitido
+
+- **Qué dice (o no dice) el requerimiento:** para el servicio de derrames se requiere zoom `2`; no indica si zoom es obligatorio para toda imagen ni su rango válido.
+- **Qué asumí y por qué:** interpreté zoom distinto de `2` como no elegible para detección de derrame; asumí que valores negativos o ausentes deberían validarse, pero esa regla necesita confirmación.
+- **Riesgo si mi supuesto es incorrecto:** aceptar valores inválidos puede producir decisiones incorrectas; exigirlos sin necesidad puede rechazar imágenes que sí podrían procesarse por otros servicios.
+- **Cómo lo reflejé en los tests (archivo / test):** `TC-DT-ZOOM-1` en `cypress/e2e/api-risk.cy.ts` comprueba ausencia de detección con zoom `1`. La exploración manual H6/H8 en `docs/HALLAZGOS.md` observó que `-1` se acepta y que un campo vacío se guarda como `0`; no está automatizado.
+- **Pregunta para el equipo:** ¿Zoom es obligatorio y cuál es su rango válido para cada tipo de imagen/servicio?
+
+## S8. Número de serie del dron obligatorio
+
+- **Qué dice (o no dice) el requerimiento:** batches se agrupan por número de serie del dron y los duplicados lo usan como atributo, pero no define qué pasa si falta.
+- **Qué asumí y por qué:** asumí que el serial debe ser no vacío para poder separar lotes y atribuir correctamente las imágenes.
+- **Riesgo si mi supuesto es incorrecto:** imágenes sin serial pueden quedar sin atribución o agruparse con otras imágenes sin serial.
+- **Cómo lo reflejé en los tests (archivo / test):** `TC-BATCH-001/002/003` en `cypress/e2e/api-risk.cy.ts` y `cypress/e2e/api.cy.ts` usan seriales presentes; la exploración manual H7 en `docs/HALLAZGOS.md` observó que el formulario acepta serial vacío. No hay un caso automatizado para este dato ausente.
+- **Pregunta para el equipo:** ¿Se debe rechazar una imagen sin serial, asignarle una identidad alternativa o aislarla en su propio batch?
+
+## S9. Enrutamiento y respuestas del servicio de IA
+
+- **Qué dice (o no dice) el requerimiento:** el servicio depende de la ruta y los tags; cada imagen recibe `COMPLETED` o `ERROR`. No detalla la matriz completa de enrutamiento, resultados parciales ni política de timeout/reintentos.
+- **Qué asumí y por qué:** usé las respuestas deterministas del simulador (`spill`, `error`, `silent`) y traté `ERROR` como terminal.
+- **Riesgo si mi supuesto es incorrecto:** se podría seleccionar un servicio equivocado, dejar resultados parciales inconsistentes o marcar fallida una imagen recuperable.
+- **Cómo lo reflejé en los tests (archivo / test):** `TC-DT-*` y `TC-FLOW-001` comprueban resultados/tags; `TC-AI-001/005/006` prueban silencio, validación y terminalidad. No se prueba una matriz completa con servicios reales ni reintentos.
+- **Pregunta para el equipo:** ¿Dónde está la tabla oficial de enrutamiento y cómo se manejan timeouts, reintentos y respuestas parciales?
+
+## S10. Persistencia e historial
+
+- **Qué dice (o no dice) el requerimiento:** cada transición queda en el historial, pero no se define retención, durabilidad ni comportamiento después de reiniciar el servicio.
+- **Qué asumí y por qué:** consideré suficiente verificar estados e historial expuestos por API durante una ejecución normal.
+- **Riesgo si mi supuesto es incorrecto:** la información podría perderse o desordenarse tras reinicios o concurrencia, debilitando auditoría y diagnóstico.
+- **Cómo lo reflejé en los tests (archivo / test):** `TC-FLOW-001` comprueba secuencia y orden cronológico; `TC-ASSOC-001` comprueba `FAILED` en historial. No se accede directamente a tablas ni se prueba recuperación tras reinicio.
+- **Pregunta para el equipo:** ¿Cuál es la retención requerida y qué garantía de durabilidad/auditoría se espera?
+
+## S11. Detalle UI y listado paginado
+
+- **Qué dice (o no dice) el requerimiento:** pide consulta operativa, pero no define el detalle UI, su respuesta ante un registro eliminado ni paginación/máximo de filas.
+- **Qué asumí y por qué:** asumí que la UI debe evitar mostrar datos obsoletos y permitir encontrar los registros relevantes.
+- **Riesgo si mi supuesto es incorrecto:** el operador podría no encontrar imágenes antiguas o ver errores no controlados al desaparecer un registro seleccionado.
+- **Cómo lo reflejé en los tests (archivo / test):** `TC-UI-001` y `TC-UI-STATUS-*` en `cypress/e2e/web.cy.ts` cubren filtros, conteos y casos con/sin detecciones; `TC-UI-002` verifica el detalle, historial y bounding box. La paginación de la UI no está cubierta. H1 y H3 en `docs/HALLAZGOS.md` documentan hallazgos relacionados.
+- **Pregunta para el equipo:** ¿Qué datos debe exponer el detalle y cómo debería reaccionar ante 404 y más de 100 imágenes?
+
+## S-12. Obligatoriedad de los campos de una detección
+
+- **Qué dice el requerimiento:** solo define reglas para boundingBox.
+  No indica si typeId, confidence o severity son obligatorios, ni
+  el rango de confidence ni los valores posibles de severity.
+- **Qué asumí y por qué:** asumo que typeId y boundingBox son
+  obligatorios (sin ellos la detección no es útil para el operador),
+  que confidence va de 0 a 1 y que severity la asigna el sistema.
+- **Riesgo si es incorrecto:** podría aceptar detecciones incompletas
+  o rechazar otras válidas.
+- **Cómo lo reflejé en tests:** no hay casos automatizados actuales que
+  omitan esos campos o prueben confidence fuera de rango. Queda como
+  pregunta pendiente; no se afirma que esos escenarios estén cubiertos.
+- **Pregunta para producto:** ¿qué campos son obligatorios en una
+  detección y cuál es el rango de confidence?

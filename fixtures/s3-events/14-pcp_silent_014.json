@@ -1,0 +1,17 @@
+{
+  "bucket": "uali-images",
+  "key": "11111111-1111-4111-8111-111111111111/raw/pcp_silent_014.jpg",
+  "eventName": "ObjectCreated:Put",
+  "metadata": {
+    "droneSerial": "DRONE-01",
+    "cameraSerial": "CAM-01",
+    "captureDate": "2026-12-01T10:14:00Z",
+    "latitude": -38.953,
+    "longitude": -68.06,
+    "mode": "rgb",
+    "source": "ZoomCamera",
+    "zoom": 2,
+    "width": 4000,
+    "height": 3000
+  }
+}
