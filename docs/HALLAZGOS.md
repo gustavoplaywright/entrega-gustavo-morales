@@ -152,3 +152,30 @@
 - **Dónde creo que está el origen:** no existe una regla de allowlist de caracteres en el formulario ni en el procesamiento de la clave.
 
 La mayoría de estos casos se desprenden de validaciones manuales y dependen de reglas de producto aún no definidas claramente en el hallazgo. No corresponde convertir una observación en una expectativa automatizada hasta acordar el comportamiento esperado. Sino quedarían tests en rojo fallido hasta tanto no se acuerde  un detalle con un criterio asumido.
+
+## H11. Documentación de API: ejemplos ambiguos para endpoints de lista
+
+- **Severidad / prioridad (y por qué):** baja / baja. Un consumidor puede interpretar que un endpoint de lista devuelve un objeto individual y construir una integración incompatible con el contrato real.
+- **Pasos para reproducir:**
+  1. Abrir `docs/API.md` en las secciones de detecciones y batches.
+  2. Revisar los ejemplos de `GET /api/images/:id/detections`, `GET /api/detections` y `GET /api/buffer/batches`.
+  3. Compararlos con las respuestas definidas para esos endpoints de lista en `docs/openapi.yaml`.
+- **Resultado esperado:** la documentación diferencia las rutas de colección de las rutas por ID y muestra el tipo de respuesta de cada una de forma inequívoca.
+- **Resultado obtenido:** `docs/API.md` describe las detecciones como una lista, pero el ejemplo muestra un objeto; además, comparte un ejemplo de objeto individual entre `GET /api/buffer/batches` y `GET /api/buffer/batches/:id`. La descripción de `docs/openapi.yaml` aclara que las rutas de lista devuelven arreglos en la implementación actual.
+- **Evidencia:**
+  - En `docs/API.md`, las secciones **Detecciones** y **Buffer por dron** combinan rutas de lista y de recurso individual con ejemplos de objeto.
+  - En `docs/openapi.yaml`, la descripción inicial indica que las rutas de detecciones y batches devuelven arreglos.
+- **Dónde creo que está el origen:** los ejemplos de colección y de recurso individual se documentaron juntos sin distinguir sus formas de respuesta.
+
+## H12. Criterio de automatización contradictorio con los tests de caracterización
+
+- **Severidad / prioridad (y por qué):** baja / baja. La diferencia entre una prueba que registra el comportamiento actual y una que expresa el comportamiento deseado puede quedar poco clara para quien mantenga la suite.
+- **Pasos para reproducir:**
+  1. Leer el párrafo final de este documento.
+  2. Revisar `TC-HALLAZGO-H5` a `TC-HALLAZGO-H10` en `cypress/e2e/web.cy.ts`.
+- **Resultado esperado:** el documento aclara que esos tests caracterizan el comportamiento observado y que sus aserciones no representan reglas de producto acordadas.
+- **Resultado obtenido:** el párrafo final indica que no corresponde automatizar observaciones antes de acordar el comportamiento esperado, mientras que los seis casos mencionados ya automatizan la aceptación observada de entradas cuya regla de producto está pendiente.
+- **Evidencia:**
+  - Los casos `TC-HALLAZGO-H5` a `TC-HALLAZGO-H10` comprueban resultados observados para nombres, zoom y número de serie.
+  - El párrafo final de este documento desaconseja convertir observaciones en expectativas automatizadas antes de acordar las reglas.
+- **Dónde creo que está el origen:** el cierre del documento no se actualizó para distinguir pruebas de caracterización de pruebas de aceptación.

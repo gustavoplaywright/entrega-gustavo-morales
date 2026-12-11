@@ -114,3 +114,35 @@
 - **Riesgo si mi supuesto es incorrecto:** sin un registro consultable, el equipo podría no identificar qué archivos se ignoran ni diagnosticar el motivo; persistirlos sin necesidad también ampliaría el alcance de almacenamiento.
 - **Cómo lo reflejé en los tests (archivo / test):** `TC-HALLAZGO-H4` en `cypress/e2e/web.cy.ts` caracteriza que la API responde `ignored` y que esos archivos no aparecen en la lista de imágenes ni en el filtro. No afirma que deban almacenarse.
 - **Pregunta para el equipo:** ¿Se requiere conservar y consultar los archivos ignorados con su tipo y motivo, o es suficiente con la respuesta inmediata de la ingesta?
+
+## S14. Despacho del buffer bajo flujo continuo
+
+- **Qué dice (o no dice) el requerimiento:** cada imagen nueva del mismo dron reinicia la ventana del batch, pero no define un tiempo máximo de espera ni un límite de tamaño que fuerce el despacho.
+- **Qué asumí y por qué:** asumí que el batch se despacha únicamente cuando vence la ventana sin nuevas imágenes; no supuse un límite adicional de edad o cantidad.
+- **Riesgo si mi supuesto es incorrecto:** si llegan imágenes continuamente, el vencimiento podría postergarse indefinidamente, retrasando el análisis y acumulando imágenes pendientes.
+- **Cómo lo reflejé en los tests (archivo / test):** `TC-BATCH-002` en `cypress/e2e/api-risk.cy.ts` verifica que una imagen nueva extiende el vencimiento, pero no prueba un flujo continuo ni un máximo de espera/tamaño.
+- **Pregunta para el equipo:** ¿Debe existir una edad o tamaño máximo del batch que fuerce el despacho aunque sigan llegando imágenes?
+
+## S15. Métricas y alertas operativas
+
+- **Qué dice (o no dice) el requerimiento:** describe estados y un volumen diario aproximado, pero no define métricas operativas, ventanas de medición ni umbrales de alerta.
+- **Qué asumí y por qué:** traté las métricas y alertas como necesidades de operación por acordar, no como criterios funcionales ya definidos. Como candidatos, las decisiones del proyecto mencionan comparar imágenes recibidas, enviadas a IA y con resultado, además de observar antigüedad de `QUEUED`, batches vencidos y proporciones de `UNASSOCIATED`/`FAILED`.
+- **Riesgo si mi supuesto es incorrecto:** sin indicadores y umbrales acordados, pérdidas, demoras o degradaciones de asociación podrían no detectarse a tiempo; alertar con criterios arbitrarios también generaría ruido.
+- **Cómo lo reflejé en los tests (archivo / test):** los casos Cypress comprueban estados y respuestas de API, pero no instrumentación, métricas ni alertas de producción.
+- **Pregunta para el equipo:** ¿Qué métricas, ventanas y umbrales deben generar alertas para pérdida de imágenes, batches vencidos, demora en `QUEUED` y aumentos de `UNASSOCIATED`/`FAILED`?
+
+## S16. Correspondencia del bounding box con una imagen real
+
+- **Qué dice (o no dice) el requerimiento:** define el bounding box en píxeles de la imagen original y pide mostrarlo sobre la imagen, pero la suite no dispone de una imagen real para validar el alineamiento visual ni precisa cómo tratar recortes, rotaciones o cambios de dimensiones.
+- **Qué asumí y por qué:** asumí que las dimensiones de los metadatos corresponden al raster original y que la UI transforma las coordenadas al escalar la vista sin alterar su posición relativa.
+- **Riesgo si mi supuesto es incorrecto:** las coordenadas pueden ser válidas numéricamente y aun así señalar una región equivocada al mostrarse sobre una imagen real.
+- **Cómo lo reflejé en los tests (archivo / test):** `TC-AI-002/003` en `cypress/e2e/api.cy.ts` y `cypress/e2e/api-risk.cy.ts` validan límites numéricos; `TC-UI-002` en `cypress/e2e/web.cy.ts` verifica la representación del bounding box del simulador, no su alineamiento sobre píxeles de una imagen real.
+- **Pregunta para el equipo:** ¿Qué reglas de orientación, recorte y escalado se aplican, y qué imágenes reales representativas se deben usar para comprobar la correspondencia visual?
+
+## S17. Reentrega del mismo evento de ingesta
+
+- **Qué dice (o no dice) el requerimiento:** define cuándo dos capturas se consideran duplicadas por sus metadatos, pero no qué debe ocurrir si la misma notificación de subida o la misma key se entrega más de una vez.
+- **Qué asumí y por qué:** traté cada solicitud de ingesta como un evento nuevo; no asumí que la key o un identificador de evento funcione como clave de idempotencia. Esto es distinto de comparar capturas por dron, cámara, fecha y posición.
+- **Riesgo si mi supuesto es incorrecto:** una reentrega puede crear registros y procesamiento duplicados; deduplicar sin una identidad definida también podría descartar una carga legítima.
+- **Cómo lo reflejé en los tests (archivo / test):** `TC-DUP-001/002` en `cypress/e2e/api-duplicates.cy.ts` envían keys distintas con metadatos de captura iguales; no reenvían la misma notificación o key.
+- **Pregunta para el equipo:** ¿La ingesta debe ser idempotente ante la reentrega del mismo evento o key, y qué identificador/versionado permite reconocerla?
