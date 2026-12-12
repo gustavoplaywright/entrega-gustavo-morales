@@ -1,75 +1,56 @@
-# Plan de pruebas
+# Plan de pruebas: ciclo de vida de imágenes y detección de derrames
 
-**Prioridad.** P0: ingesta válida/rechazada y detecciones incorrectas, por su impacto en la pérdida de imágenes y decisiones operativas. P1: asociación, duplicados, batches y transiciones de IA, porque pueden omitir o mezclar procesamiento. P2: consultas y dashboard, que afectan la localización y lectura de resultados. Priorización cualitativa; sin probabilidades ni puntajes formales.
+## 1. Riesgos y priorización
 
-## Matriz de casos
+Criterio cualitativo (impacto en la operación y facilidad de que el fallo pase inadvertido). **P0:** se pierde un derrame o se informa uno falso. **P1:** resultado o trazabilidad incorrectos, pero detectables. **P2:** dificulta consultar.
 
-| Casos | Capa / automatización | Propósito |
+| Riesgo | Consecuencia | Prio |
 |---|---|---|
-| `TC-ING-*`, `TC-QUERY-*`, `TC-API-IMAGE-*`, `TC-CONTRACT-*` | API — Sí | Validar eventos, consultas, errores y formas seleccionadas de respuesta. |
-| `TC-ASSOC-*`, `TC-DUP-*` | API / integración / historial — Sí | Comprobar metadatos, waypoint, ruta, duplicidad, estados y exclusión de imágenes no asociadas del envío a IA. |
-| `TC-BATCH-*`, `TC-DT-*`, `TC-AI-*`, `TC-FLOW-001` | Integración / historial vía API — Sí | Verificar agrupación/tags, elegibilidad, mensaje a IA, detecciones, respuestas `ERROR` y permanencia en `QUEUED`. El historial se consulta por API; no se inspeccionan tablas. |
-| `TC-UI-001`, `TC-UI-STATUS-*` | UI — Sí | Validar filtros, conteos y resultados con y sin detecciones. |
-| `TC-UI-002` | UI — Sí | Revisar en el dashboard el historial, detección y bounding box de una imagen con derrame. |
-| Persistencia en base real / recuperación tras reinicio | Base de datos — No | El simulador no permite verificar tablas ni durabilidad real. |
+| Imagen válida rechazada, mal asociada, marcada como duplicada por error o que no sale del buffer | Nunca se analiza: derrame no visto | P0 |
+| Regla de elegibilidad de derrames mal aplicada; bounding box inválido o mal dibujado | Falso negativo/positivo; el operador mira otra zona | P0 |
+| IA sin respuesta o con ERROR sin quedar visible | Pendiente silencioso | P0 |
+| Duplicado real reprocesado; transiciones inválidas; reenvío de resultados | Detecciones repetidas, historial inconsistente | P1 |
+| Filtros, paginación o dashboard incorrectos | El operador no encuentra la imagen | P2 |
 
-## Mocks, datos y aislamiento
+## 2. Matriz de casos
 
-No se mockean los endpoints propios de ingesta, asociación, buffer, historial ni consultas. La IA del simulador se mantiene determinista por nombres de archivo (`spill`, `error`, `silent`); servicios externos fuera del alcance se mockearían para evitar dependencias de red. Se usan claves válidas/inválidas, metadatos completos/ausentes, posiciones asociadas/no asociadas, rutas activas/inactivas, duplicados, modos, zoom y bounding boxes válidos/inválidos. `POST /__test/reset` limpia datos y `PUT /__test/config` controla TTL/demoras. Los specs de flujo limpian antes y después; smoke limpia antes de cada prueba. No se habilita `--parallel` ni se comparten datos entre casos.
+**Capas:** *API* para validaciones con respuesta inmediata; *integración* (API + historial + buffer + cola de IA) para efectos asíncronos; *UI* solo para lo que el operador ve. El historial por API equivale a la consulta en base de datos.
 
-## Fuera de alcance y volumen
+| Flujo / prio | Automatizado | Pendiente de automatizar | Capa y motivo |
+|---|---|---|---|
+| Ingesta (P0/P1) | Extensiones válidas; ignorados (.srt, .mp4, .dat, processed/); key ausente o inválida; eventName no soportado. `TC-ING-*`, contratos | Los 3 eventName válidos; ignorado o rechazado no crea imagen | API: respuesta síncrona, rápida y aislada |
+| Metadatos y duplicados (P0) | Falta fecha, latitud o longitud: FAILED; duplicado con prevención activa e inactiva. `TC-ASSOC-001`, `TC-DUP-*` | Cambiar de a un atributo (dron, cámara, fecha, posición): no es duplicado; mismo contenido con otro nombre: sí | Integración: se decide de forma asíncrona y se ve en el historial |
+| Waypoint (P0) | Dentro y fuera de 1 m; sin geodata; ruta inactiva; lejos. `TC-ASSOC-*` | Borde de 1 m (con tolerancia documentada); dos waypoints candidatos (el más cercano no válido) | Integración: estado final y waypointId |
+| Buffer (P0) | Agrupa por dron; separa drones; ventana deslizante; tags. `TC-BATCH-*` | Imagen posterior al despacho abre otro batch; FAILED, DUPLICATE y UNASSOCIATED nunca llegan a la IA | Integración: batches y cola de IA |
+| Elegibilidad de derrames (P0) | pad, bes, pcp detectan; AIB, overview, powerline, térmica y zoom 1 no. `TC-DT-*` | Zoom 3 (se exige exactamente 2). En cada negativo, nombre con `spill` y una sola condición incumplida | Integración: depende de ruta, tags y metadatos |
+| Resultado de IA (P0/P1) | QUEUED sin respuesta; ERROR terminal; bbox inválido y en límites; files vacío; rechazos por archivo. `TC-AI-*` | 404 y 409 explícitos; lote mixto (updated y rejected); reenvío sobre PROCESSED sin duplicar detecciones (supuesto); ERROR sobre PROCESSED | API: permite forzar secuencias que el simulador no genera solo |
+| Flujo completo (P0) | Evento, estados, batch, mensaje, PROCESSED y detección. `TC-FLOW-001` | Secuencia exacta del historial en cada camino terminal; detección en VALIDATION_REQUIRED con tipo OIL_SPILL_TERRAIN | Integración: valida las uniones entre etapas |
+| Consultas (P2) | Historial, detecciones, filtros, límites; 400 y 404. `TC-QUERY-*`, `TC-API-IMAGE-*`, `TC-CONTRACT-*` | Orden y paginación; filtros waypointId y droneSerial; batch inexistente | API: contrato sin depender de la pantalla |
+| Dashboard (P0/P2) | Carga; filtros por estado; con y sin detección; historial y bbox. `TC-UI-*` | Posición y tamaño del bbox escalados contra las dimensiones originales, también con otro viewport | UI: la API correcta no garantiza un dibujo correcto |
 
-No se probaron carga/concurrencia, almacenamiento real, base de datos real, recuperación tras reinicio ni precisión de un modelo de IA real; tampoco la resolución alternativa por vuelo. Para 8.000 imágenes/día, el promedio es ~5,6 por minuto y no define ráfagas, concurrencia ni backlog. La suite funcional no demuestra capacidad para ese volumen. Antes de medir rendimiento, acordar picos, latencias y umbrales; luego probar carga sostenida/ráfagas y observar colas, pérdidas, historial y recuperación ante demoras.
+## 3. Mocks, datos y aislamiento
 
-## Títulos de los casos automatizados
+**No se mockean** ingesta, buffer, historial ni consultas: son el objeto de la prueba. **Se usa la IA simulada**, determinista por nombre (`spill`, `error`, `silent`), y `POST /api/ai/results` para casos dirigidos. El simulador ya reemplaza lambda, almacenamiento e IA reales: no valida permisos, colas ni integración productiva.
 
-- TC-DUP-001 [RIESGO ALTO][@risk] marca como DUPLICATE una imagen repetida cuando la prevención está activa
-- TC-DUP-002 permite continuar con un duplicado si la prevención está desactivada
-- TC-ING-003 [RIESGO ALTO][@risk] rechaza keys con segmentos, misión o extensión inválidos
-- TC-ASSOC-001 [RIESGO ALTO][@risk] pasa a FAILED si falta captureDate
-- TC-ASSOC-001 [RIESGO ALTO][@risk] pasa a FAILED si falta latitude
-- TC-ASSOC-001 [RIESGO ALTO][@risk] pasa a FAILED si falta longitude
-- TC-ASSOC-BOUNDARY-IN [RIESGO ALTO][@risk] a menos de un metro del waypoint
-- TC-ASSOC-BOUNDARY-OUT [RIESGO ALTO][@risk] a más de un metro del waypoint
-- TC-ASSOC-NO-GEODATA [RIESGO ALTO][@risk] cerca de un waypoint sin geodata
-- TC-ASSOC-INACTIVE-ROUTE [RIESGO ALTO][@risk] cerca de un waypoint de ruta inactiva
-- TC-ASSOC-FAR [RIESGO ALTO][@risk] lejos de cualquier waypoint
-- TC-BATCH-001 [RIESGO ALTO][@risk] agrupa imágenes del mismo dron en un batch y despacha sus tags
-- TC-BATCH-002 [RIESGO ALTO][@risk] reinicia la ventana deslizante al llegar una imagen del mismo dron
-- TC-DT-PAD [RIESGO ALTO][@risk] detecta derrame para PAD
-- TC-DT-BES [RIESGO ALTO][@risk] detecta derrame para BES
-- TC-DT-PCP [RIESGO ALTO][@risk] detecta derrame para PCP
-- TC-DT-AIB [RIESGO ALTO][@risk] no detecta derrame para AIB
-- TC-DT-OVERVIEW [RIESGO ALTO][@risk] no detecta derrame para OVERVIEW
-- TC-DT-POWERLINE [RIESGO ALTO][@risk] no detecta derrame para POWERLINE
-- TC-DT-THERMAL [RIESGO ALTO][@risk] no detecta derrame para THERMAL
-- TC-DT-ZOOM-1 [RIESGO ALTO][@risk] no detecta derrame para ZOOM-1
-- TC-FLOW-001 [RIESGO ALTO][@risk] completa ingesta, asociación, batch, mensaje IA, historial y bounding box
-- TC-AI-001 [RIESGO ALTO][@risk] verifica el batch y mensaje de IA para QUEUED sin respuesta y ERROR
-- TC-AI-003 [RIESGO ALTO][@risk] rechaza bounding boxes invertidos, negativos o fuera de dimensiones
-- TC-ING-001 acepta las extensiones de imagen permitidas
-- TC-ING-002 ignora extensiones excluidas y la carpeta processed
-- TC-ING-004 rechaza la key ausente o vacía
-- TC-ING-005 rechaza nombres de evento no soportados
-- TC-BATCH-003 separa imágenes de distintos drones en batches diferentes
-- TC-AI-002 acepta un bounding box en los límites de la imagen original
-- TC-AI-004 rechaza files ausente o vacío
-- TC-AI-005 devuelve rechazos independientes para IDs, estados y transiciones inválidas
-- TC-AI-006 conserva ERROR terminal aunque reciba un resultado COMPLETED posterior
-- TC-QUERY-001 consulta historial, detecciones, filtros y límites de imágenes
-- TC-API-IMAGE-001 rechaza un ID que no tiene formato UUID
-- TC-API-IMAGE-002 devuelve error cuando el UUID no corresponde a una imagen
-- responde /health y el dashboard carga
-- acepta un evento de subida de los fixtures
-- TC-UI-001 filtros del dashboard y distingue imágenes con y sin detecciones
-- TC-UI-002 muestra el historial, la detección y su bounding box rojo
-- TC-UI-STATUS-TODOS filtra imágenes por estado
-- TC-UI-STATUS-QUEUED filtra imágenes por estado
-- TC-UI-STATUS-PROCESSED filtra imágenes por estado
-- TC-UI-STATUS-ERROR filtra imágenes por estado
-- TC-UI-STATUS-FAILED filtra imágenes por estado
-- TC-UI-STATUS-DUPLICATE filtra imágenes por estado
-- TC-UI-STATUS-UNASSOCIATED filtra imágenes por estado
-- TC-CONTRACT-001 cumple AcceptedEvent al aceptar un evento de subida
-- TC-CONTRACT-002 cumple ImageList e Image al listar imágenes
-- TC-CONTRACT-003 cumple AIResultResponse al procesar un resultado
+**Datos:** `fixtures/routes.json`, `waypoints.json` y `s3-events/`, con variantes de un solo atributo. Se necesitan waypoints válidos (pad, bes, pcp), no elegibles, sin geodata y de ruta inactiva; dos drones; metadatos incompletos; bbox válidos e inválidos. Fecha o posición distintas evitan duplicados accidentales.
+
+**Aislamiento:** `POST /__test/reset` antes de cada prueba; TTL y demoras con `PUT /__test/config`; sin ejecución paralela, porque el estado del simulador es compartido. Las esperas consultan el estado hasta una condición, sin `cy.wait` fijo. En los negativos se espera el estado terminal antes de afirmar que no hay detecciones.
+
+## 4. Fuera de alcance
+
+- Base de datos y almacenamiento reales, durabilidad y recuperación tras reinicio: el entorno no los expone.
+- Precisión del modelo de IA, seguridad y autorización.
+- Resolución alternativa por vuelo o tipo de inspección (excluida por la consigna).
+- Confirmación o descarte de detecciones por el operador: no hay endpoint documentado.
+- Pruebas de carga: requieren antes objetivos acordados.
+
+## 5. Volumen: 8.000 imágenes por día
+
+El promedio es ~5,6 por minuto, pero concentradas en 6 horas de vuelo serían ~22 (cifra ilustrativa). La suite funcional no demuestra capacidad. Riesgos a evaluar:
+
+- **Buffer sin despacho:** si un dron envía imágenes con intervalos menores a 2 s, la ventana se reinicia siempre. Acordar un tamaño o una espera máxima.
+- **Batches grandes:** límite de tamaño del mensaje a la IA y fallos parciales.
+- **Acumulación:** imágenes que quedan en QUEUED, sin reintento ni alerta definidos.
+- **Consulta:** tiempos del listado y del dashboard con miles de registros (`limit` máximo 100).
+
+Antes de medir: acordar picos, latencias y umbrales; luego probar carga sostenida y ráfagas, observando colas, pérdidas y tiempo hasta el estado final.

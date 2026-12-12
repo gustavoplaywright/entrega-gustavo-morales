@@ -2,6 +2,11 @@
 
 ## 1. Decisiones principales
 
+### Patrones dediseño
+
+- **Decisión:** Preferí utilizar un patron de diseño de page object model para la UI
+- **Alternativas descartadas:** Descarté utilizar otros patrones ya que no había autenticación de seguridad por realizar.
+
 ### Probar el simulador real y mantener determinista la IA
 
 - **Decisión:** tratar la ingesta, asociación, buffer, historial y consultas propias como caja negra y probar sus endpoints reales. Usar los nombres de archivo previstos por el simulador (`spill`, `error`, `silent`) para obtener respuestas de IA repetibles.
@@ -33,12 +38,13 @@ En ese orden porque sirve para ampliar la busqueda de defectos y despues para me
 Utilicé Claude, Copilot y Gemini
 - **Para qué las usé:**
 Usé copilot para escribir los test automatizados y ejecutar las pruebas y capturas de evidencia también para generar el api contract y algunos test de validacion.
-También usé Copilot para migrar codigo de playwright a Cypress.
-Usé copilot para correr la ejecución de los test y ver que pasen bien
+También usé Copilot para migrar codigo de playwright a Cypress. Lo comencé en playwright ya que tiene la capacidad de poder ejecutar tests individuales sin necesidad de ejecutar la suite o el archivo con varios tests, esto me ayudó a validar uno por uno y agregar o quitar aserciones. Luego la migración de codigo se realizó con tests estables.
+Usé copilot para correr la ejecución de los test y ver que pasen bien como asi también generar el informe que fallaba.
 Usé claude para analizar el requerimiento, desmenuzarlo y crear un prompt para pasarle a copilot y que tenga datos ya digeridos para la toma de decisiones.
 Usé Gemini para despejar algunas dudas sobre ambigüedades y también para ejecutar pruebas y buscar defectos de las ejecuciones en gitActions.
 para verificarlo se puede ingresar codigo falso 'cy.wrap('ESTADO_ACTUAL').should('eq', 'ESTADO_ESPERADO_ERRONEO');' para forzar el error o bien revisar la ejecución #6 del workflow en gitActions: 'forzar error para ver si gemini evalua'.
 También utilicé la IA para aplicar las plantillas y formatear mis hallazgos, supuestos y plan para que sea acorde a lo solicitado.
+Utilicé a copilot para que recorra el proyecto nuevamente buscando información duplicada u obsoleta que haya quedado luego de agregar datos.
 - **Qué corregí, descarté o validé a mano:**
 A mano corregí la estructura de los test, fui dividiendo entre riesgosos, duplicados y los demas de API. 
 Separar la estructura de pruebas de API y WEB.
