@@ -2,7 +2,6 @@ node_modules/
 cypress/screenshots/
 cypress/videos/
 cypress/downloads/
-reports/
 *.log
 Prueba-QA-v2-Kit-Candidato.zip
 Prueba-QA-v4-Consigna.pdf"puntosEntrega.md" 
