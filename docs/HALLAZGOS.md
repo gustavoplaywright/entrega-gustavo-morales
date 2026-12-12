@@ -178,4 +178,4 @@ La mayoría de estos casos se desprenden de validaciones manuales y dependen de 
 - **Evidencia:**
   - Los casos `TC-HALLAZGO-H5` a `TC-HALLAZGO-H10` comprueban resultados observados para nombres, zoom y número de serie.
   - El párrafo final de este documento desaconseja convertir observaciones en expectativas automatizadas antes de acordar las reglas.
-- **Dónde creo que está el origen:** el cierre del documento no se actualizó para distinguir pruebas de caracterización de pruebas de aceptación.
+- **Dónde creo que está el origen:** el cierre del documento no se actualizó para distinguir pruebas de caracterización de pruebas de aceptación son supuestos que se desprenden de apreciación personal con respecto al funcionamiento claro y preciso que debería mantener el flujo.
