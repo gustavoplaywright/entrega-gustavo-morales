@@ -260,6 +260,9 @@ describe('Dashboard web — imágenes y filtros', () => {
     });
   }
 
+  // Qué: Comprueba el límite de filas visibles en el dashboard.
+  // Cómo: Crea 207 imágenes, consulta dos páginas por API y cuenta las filas en la UI.
+  // Para qué: Documenta que existen más registros que los accesibles desde la tabla.
   it('TC-HALLAZGO-H1 reproduce el límite de 100 filas del dashboard', function () {
     this.timeout(90_000);
 
@@ -295,6 +298,9 @@ describe('Dashboard web — imágenes y filtros', () => {
     });
   });
 
+  // Qué: Comprueba si imágenes distintas pueden mostrarse con filas idénticas.
+  // Cómo: Crea 99 imágenes con IDs diferentes y compara las celdas visibles de sus filas.
+  // Para qué: Documenta la dificultad de distinguir registros desde la tabla.
   it('TC-HALLAZGO-H2 reproduce filas visibles idénticas para imágenes distintas', function () {
     this.timeout(60_000);
     const fileName = 'pad_spill_ui_001.jpg';
@@ -355,6 +361,9 @@ describe('Dashboard web — imágenes y filtros', () => {
     });
   });
 
+  // Qué: Comprueba qué sucede con el detalle abierto cuando su imagen desaparece tras un reset.
+  // Cómo: Abre una imagen, reinicia el simulador y verifica las respuestas 404 y la excepción.
+  // Para qué: Documenta el detalle obsoleto y el error observado en la UI.
   it('TC-HALLAZGO-H3 reproduce el detalle obsoleto y el TypeError tras un reset', () => {
     let observedError: string | undefined;
 
@@ -401,6 +410,9 @@ describe('Dashboard web — imágenes y filtros', () => {
     });
   });
 
+  // Qué: Comprueba cómo se muestran los archivos que la ingesta ignora.
+  // Cómo: Envía archivos ignorados desde la UI y la API y revisa la lista y el filtro.
+  // Para qué: Documenta que esos archivos no aparecen en la consulta de imágenes.
   it('TC-HALLAZGO-H4 reproduce que los archivos ignorados no quedan en la lista', () => {
     dashboardPage.visit();
     cy.get('#file-name').clear().type('drone-upload-video.mp4');
@@ -449,6 +461,9 @@ describe('Dashboard web — imágenes y filtros', () => {
     });
   });
 
+  // Qué: Comprueba el comportamiento ante un nombre compuesto solo por la extensión.
+  // Cómo: Envía .jpg desde la UI y consulta el nombre y estado de la imagen.
+  // Para qué: Registra la aceptación observada sin definir la política de nombres esperada.
   it('TC-HALLAZGO-H5 registra que la UI acepta .jpg sin nombre base', () => {
     const fileName = '.jpg';
     dashboardPage.visit();
@@ -464,6 +479,9 @@ describe('Dashboard web — imágenes y filtros', () => {
     });
   });
 
+  // Qué: Comprueba el comportamiento ante un zoom negativo.
+  // Cómo: Envía una imagen con zoom -1 desde la UI y consulta el valor guardado.
+  // Para qué: Registra la aceptación observada sin definir el rango de zoom esperado.
   it('TC-HALLAZGO-H6 registra que la UI acepta y guarda zoom negativo', () => {
     const fileName = 'h5-negative-zoom.jpg';
     dashboardPage.visit();
@@ -484,6 +502,9 @@ describe('Dashboard web — imágenes y filtros', () => {
     });
   });
 
+  // Qué: Comprueba el comportamiento cuando se deja vacío el campo de dron.
+  // Cómo: Envía una imagen sin serial desde la UI y consulta el valor guardado.
+  // Para qué: Registra la aceptación observada sin definir la obligatoriedad del serial.
   it('TC-HALLAZGO-H7 registra que la UI acepta el dron vacío', () => {
     const fileName = 'h5-missing-drone.jpg';
     dashboardPage.visit();
@@ -500,6 +521,9 @@ describe('Dashboard web — imágenes y filtros', () => {
     });
   });
 
+  // Qué: Comprueba el comportamiento cuando se deja vacío el campo de zoom.
+  // Cómo: Envía una imagen sin zoom desde la UI y consulta el valor guardado.
+  // Para qué: Documenta que el campo vacío se registra como cero.
   it('TC-HALLAZGO-H8 registra que zoom vacío se guarda como cero', () => {
     const fileName = 'h5-missing-zoom.jpg';
     dashboardPage.visit();
@@ -520,6 +544,9 @@ describe('Dashboard web — imágenes y filtros', () => {
     });
   });
 
+  // Qué: Comprueba la aceptación de un nombre de archivo extenso.
+  // Cómo: Envía desde la UI un nombre de 2052 caracteres y lo compara con el guardado.
+  // Para qué: Registra el comportamiento observado sin establecer una longitud máxima.
   it('TC-HALLAZGO-H9 registra la aceptación de un nombre de 2052 caracteres', function () {
     this.timeout(30_000);
     const fileName = `${'a'.repeat(2048)}.jpg`;
@@ -537,6 +564,9 @@ describe('Dashboard web — imágenes y filtros', () => {
     });
   });
 
+  // Qué: Comprueba la aceptación de caracteres especiales en el nombre del archivo.
+  // Cómo: Envía un nombre con caracteres especiales desde la UI y lo compara con el guardado.
+  // Para qué: Registra el comportamiento observado sin definir qué caracteres están permitidos.
   it('TC-HALLAZGO-H10 registra la aceptación de caracteres especiales en el nombre', () => {
     const fileName = "h5 special !@#$%^&()[]{}+=,;'.jpg";
     dashboardPage.visit();

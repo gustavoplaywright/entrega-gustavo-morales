@@ -27,6 +27,9 @@ describe('Contrato OpenAPI — respuestas seleccionadas', () => {
 
   afterEach(() => runApi(resetSimulator));
 
+  // Qué: Comprueba los campos principales de la respuesta al aceptar un evento de subida.
+  // Cómo: Envía un evento válido y verifica el código HTTP, el resultado y el formato del ID.
+  // Para qué: Asegura que el cliente pueda identificar la imagen aceptada.
   it('TC-CONTRACT-001 cumple AcceptedEvent al aceptar un evento de subida', () =>
     runApi(async () => {
       const response = await api.post('/api/lambda/events', {
@@ -41,6 +44,9 @@ describe('Contrato OpenAPI — respuestas seleccionadas', () => {
       expect(body.imageId).to.match(uuidPattern);
     }));
 
+  // Qué: Comprueba campos seleccionados del listado de imágenes y de una imagen registrada.
+  // Cómo: Envía una imagen, consulta el listado y valida su paginación, campos y tipos.
+  // Para qué: Ayuda a detectar respuestas incompatibles para los consumidores de la API.
   it('TC-CONTRACT-002 cumple ImageList e Image al listar imágenes', () =>
     runApi(async () => {
       const { id } = await submitImage('contract-list-silent.jpg');
@@ -116,6 +122,9 @@ describe('Contrato OpenAPI — respuestas seleccionadas', () => {
       expect(Date.parse(image.updatedAt)).not.to.be.NaN;
     }));
 
+  // Qué: Comprueba los campos principales de la respuesta al procesar un resultado de IA.
+  // Cómo: Envía un resultado COMPLETED para una imagen en QUEUED y verifica updated y rejected.
+  // Para qué: Asegura que el cliente pueda reconocer qué imagen se procesó y su estado.
   it('TC-CONTRACT-003 cumple AIResultResponse al procesar un resultado', () =>
     runApi(async () => {
       const { id } = await submitImage('contract-result-silent.jpg');
