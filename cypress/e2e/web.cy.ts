@@ -2,6 +2,7 @@ import {
   api,
   configureSimulator,
   defaultMetadata,
+  getDetections,
   missionId,
   runApi,
   resetSimulator,
@@ -173,6 +174,79 @@ describe('Dashboard web — imágenes y filtros', () => {
       dashboardPage.boundingBox().should('have.attr', 'stroke', '#dc2626');
       dashboardPage.boundingBox().should('have.attr', 'x', '120');
       dashboardPage.boundingBox().should('have.attr', 'y', '80');
+    });
+  });
+
+  // Qué: Comprueba de punta a punta el flujo visible del derrame desde la UI.
+  // Cómo: Carga una imagen elegible desde el formulario y espera hasta verla procesada con detección en el dashboard.
+  // Para qué: Valida que la subida web, el procesamiento, el estado final y el detalle visual estén conectados.
+  it('TC-UI-FLOW-001 [RIESGO ALTO][@risk] completa desde la UI la subida, el procesamiento y la detección visible', () => {
+    const fileName = 'ui-flow-spill.jpg';
+
+    dashboardPage.visit();
+    submitDashboardUpload({
+      fileName,
+      waypoint: 'WP-01',
+      mode: 'rgb',
+      zoom: '2',
+      drone: 'DRONE-UI-FLOW-001',
+    });
+
+    runApi(async () => {
+      const image = await findImageByFileName(fileName);
+      const processed = await waitForImageStatus(image.id, 'PROCESSED');
+      const detections = await getDetections(image.id);
+
+      expect(processed.status).to.equal('PROCESSED');
+      expect(processed.waypointId).to.equal('WP-01');
+      expect(processed.detectionsCount).to.equal(1);
+      expect(detections).to.have.length(1);
+      expect(detections[0]).to.include({
+        typeName: 'OIL_SPILL_TERRAIN',
+        status: 'VALIDATION_REQUIRED',
+      });
+      expect(detections[0].boundingBox).to.deep.equal({
+        x_top_left: 120,
+        y_top_left: 80,
+        x_bottom_right: 420,
+        y_bottom_right: 300,
+      });
+
+      return { id: image.id };
+    }).then(({ id }) => {
+      dashboardPage.visit();
+      dashboardPage.filterByStatus('PROCESSED');
+      dashboardPage.imageRow(id).should('be.visible');
+      dashboardPage.imageStatusBadge(id).should('have.text', 'PROCESSED');
+      dashboardPage.imageDetectionsCount(id).should('have.text', '1');
+      dashboardPage.openImageDetails(id);
+
+      dashboardPage.imageDetails().should('be.visible');
+      dashboardPage.statusTimeline().should('have.length', 6);
+      dashboardPage.statusTimeline().then(($items) => {
+        expect(
+          $items.toArray().map((item) => item.textContent?.trim()),
+        ).to.deep.equal([
+          'RECEIVED',
+          'ASSOCIATING',
+          'WAYPOINT_CHECK',
+          'WAYPOINT_MATCHED',
+          'QUEUED',
+          'PROCESSED',
+        ]);
+      });
+      dashboardPage.detectionSummary().should(
+        'contain.text',
+        'OIL_SPILL_TERRAIN',
+      );
+      dashboardPage.boundingBox().should('be.visible');
+      dashboardPage.boundingBox().should('have.attr', 'stroke', '#dc2626');
+      dashboardPage.boundingBox().should('have.attr', 'x', '120');
+      dashboardPage.boundingBox().should('have.attr', 'y', '80');
+      dashboardPage.boundingBox().should('have.attr', 'width', '300');
+      dashboardPage.boundingBox().should('have.attr', 'height', '220');
+      dashboardPage.boundingBox().should('have.attr', 'data-x2', '420');
+      dashboardPage.boundingBox().should('have.attr', 'data-y2', '300');
     });
   });
 

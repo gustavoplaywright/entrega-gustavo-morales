@@ -26,7 +26,7 @@ Criterio cualitativo (impacto en la operación y facilidad de que el fallo pase 
 | Resultado de IA (P0/P1) | QUEUED sin respuesta; ERROR terminal; bbox inválido y en límites; files vacío; rechazos por archivo. `TC-AI-*` | 404 y 409 explícitos; lote mixto (updated y rejected); reenvío sobre PROCESSED sin duplicar detecciones (supuesto); ERROR sobre PROCESSED | API: permite forzar secuencias que el simulador no genera solo |
 | Flujo completo (P0) | Evento, estados, batch, mensaje, PROCESSED y detección. `TC-FLOW-001` | Secuencia exacta del historial en cada camino terminal; detección en VALIDATION_REQUIRED con tipo OIL_SPILL_TERRAIN | Integración: valida las uniones entre etapas |
 | Consultas (P2) | Historial, detecciones, filtros, límites; 400 y 404. `TC-QUERY-*`, `TC-API-IMAGE-*`, `TC-CONTRACT-*` | Orden y paginación; filtros waypointId y droneSerial; batch inexistente | API: contrato sin depender de la pantalla |
-| Dashboard (P0/P2) | Carga; filtros por estado; con y sin detección; historial y bbox. `TC-UI-*` | Posición y tamaño del bbox escalados contra las dimensiones originales, también con otro viewport | UI: la API correcta no garantiza un dibujo correcto |
+| Dashboard (P0/P2) | Carga desde UI → PROCESSED → detección visible, historial y bbox (`TC-UI-FLOW-001`); filtros y casos sin detección (`TC-UI-*`). | Posición y tamaño del bbox escalados contra las dimensiones originales, también con otro viewport | UI: la API correcta no garantiza un dibujo correcto |
 
 ## 3. Mocks, datos y aislamiento
 
