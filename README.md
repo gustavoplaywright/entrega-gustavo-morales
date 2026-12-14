@@ -167,3 +167,57 @@ Si necesitáramos aclarar algo de tu entrega, podríamos contactarte.
 GitHub Actions ejecuta el typecheck y Cypress en cada push y pull request. El workflow instala dependencias con `npm ci`, inicia el simulador y espera a que responda `/health`; también comprueba que estén los documentos obligatorios y los specs de Cypress.
 
 Si Cypress falla, el workflow guarda el log y solicita un análisis a Gemini para que evalúe el fallo y proponga siguientes pasos. 
+
+### Guía paso a paso para ejecutar las pruebas
+
+1. **Prepará el entorno.** Instalá [Node.js](https://nodejs.org/) versión 20 o superior, que incluye npm. Abrí una terminal en la carpeta raíz del proyecto y comprobá las versiones:
+
+   ```bash
+   node --version
+   npm --version
+   ```
+
+2. **Instalá las dependencias** con las versiones del archivo `package-lock.json`. Necesitás conexión a internet para descargarlas:
+
+   ```bash
+   npm ci
+   ```
+
+   Este comando reemplaza la carpeta `node_modules` si ya existe.
+
+3. **Iniciá el simulador** y dejá esta terminal abierta:
+
+   ```bash
+   npm start
+   ```
+
+   Comprobá que responda abriendo [http://localhost:4000/health](http://localhost:4000/health) en el navegador; deberías ver `{"status":"ok"}`. El dashboard está en [http://localhost:4000](http://localhost:4000).
+
+4. **Abrí otra terminal** en la misma carpeta del proyecto y verificá los tipos:
+
+   ```bash
+   npm run typecheck
+   ```
+
+5. **Ejecutá todas las pruebas** en modo automático:
+
+   ```bash
+   npm run cy:run
+   ```
+
+   El resultado aparece en la terminal, con los casos aprobados y fallidos. Si preferís elegir y observar los casos desde la interfaz de Cypress, usá `npm run cy:open` en lugar de `npm run cy:run`.
+
+Las pruebas reinician el estado del simulador: ejecutalas sin otras suites en paralelo ni datos que necesites conservar. Al terminar, podés detener el simulador con `Ctrl+C` en su terminal.
+
+### Archivos de casos de prueba
+
+Los casos automatizados están en [`cypress/e2e/`](./cypress/e2e/):
+
+- [`smoke.cy.ts`](./cypress/e2e/smoke.cy.ts): disponibilidad del entorno y aceptación de un evento.
+- [`api.cy.ts`](./cypress/e2e/api.cy.ts): ingesta, consultas, batches y resultados de IA.
+- [`api-risk.cy.ts`](./cypress/e2e/api-risk.cy.ts): asociación, reglas de derrame, buffer y flujo de mayor riesgo.
+- [`api-duplicates.cy.ts`](./cypress/e2e/api-duplicates.cy.ts): prevención de duplicados activada y desactivada.
+- [`api-contract.cy.ts`](./cypress/e2e/api-contract.cy.ts): campos seleccionados de respuestas de API.
+- [`web.cy.ts`](./cypress/e2e/web.cy.ts): dashboard, flujo de derrame desde la UI y reproducción de hallazgos.
+
+La priorización y los escenarios pendientes están en el [plan de pruebas](./docs/PLAN_DE_PRUEBAS.md); los comportamientos observados se describen en [hallazgos](./docs/HALLAZGOS.md).
